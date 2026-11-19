@@ -233,3 +233,5 @@ data/weather.db
 # venv용 [Ss]cripts 규칙이 코드 폴더까지 막지 않게
 !code/scripts/
 data/cache.db
+data/planner.db
+data/planner.db-*

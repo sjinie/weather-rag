@@ -5,6 +5,7 @@
 """
 import os
 import re
+from contextlib import closing
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
@@ -44,9 +45,12 @@ class Answer:
 
 def collection_counts() -> dict[str, int]:
     """컬렉션별 건수. 키 없이도 볼 수 있게 임베딩 없이 Chroma를 직접 연다."""
+    path = ROOT / CONFIG["chroma"]["persist_dir"]
+    if not (path / "chroma.sqlite3").is_file():
+        return {}
     try:
-        client = chromadb.PersistentClient(path=str(ROOT / CONFIG["chroma"]["persist_dir"]))
-        return {c.name: c.count() for c in client.list_collections()}
+        with closing(chromadb.PersistentClient(path=str(path))) as client:
+            return {c.name: c.count() for c in client.list_collections()}
     except Exception:
         return {}
 
