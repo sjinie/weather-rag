@@ -31,3 +31,15 @@ allowed_hosts = ["ko.wikipedia.org", "science.nasa.gov", "www.climate.gov", "www
 [chroma]
 persist_dir = "data/chroma"
 embed_batch = 500        # 임베딩 요청 1회에 보내는 문서 수
+
+[planner]
+base_url = "https://gms.ssafy.io/gmsapi/api.anthropic.com/v1"
+chat_model = "claude-haiku-5-5"
+use_anthropic_header = true
+max_replans = 3
+default_duration_hours = 2
+request_timeout = 10
+llm_timeout = 60
+db_path = "data/planner.db"
+timezone = "Asia/Seoul"
+

@@ -6,7 +6,7 @@ SSAFY AI 코어 프로젝트 2·3회차를 통합한 날씨 서비스입니다. 
 - **날씨 RAG**는 선택한 관측 지점의 오늘 개황을 과거 유사 사례, 최근 10년 기준값, 외부 문서에 비추어 설명하고 답변에 인용한 근거를 보여 줍니다. 단순 채팅과 RAG 비교, 오늘 리포트, 조건 기반 지점 탐색은 기존 Streamlit 화면에서 사용할 수 있습니다.
 
 - 설계: [docs/RAG_파이프라인_설계.md](docs/RAG_파이프라인_설계.md) · 요구사항: [docs/요구사항정의서.md](docs/요구사항정의서.md) · 검증: [docs/검증결과.md](docs/검증결과.md)
-- 용어: [GLOSSARY.md](GLOSSARY.md) · 설계 결정: [docs/adr/](docs/adr/) · 출처·이용 조건: [data/sources.md](data/sources.md)
+- 출처·이용 조건: [data/sources.md](data/sources.md)
 - 3회차 기능과 설계·검증 자료는 [날씨 플래너 문서](docs/weather_planner/README.md)에 있습니다.
 
 ## 설치

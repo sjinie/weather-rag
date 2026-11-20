@@ -98,7 +98,7 @@ def build_graph(deps: Deps):
                 return {"evidence": merge(station, today), "steps": state["steps"] + steps, "candidates": found}
         need_cases = plan.need_cases or state.get("force_cases", False)
 
-        # (4) 유사 사례: 같은 관할 지방청 개황 유사도 → 관측 → 프롬프트2 선별 (ADR 0001)
+        # (4) 유사 사례: 같은 관할 지방청 개황 유사도 → 관측 → 프롬프트2 선별
         cases = []
         if need_cases and forecast:
             step("오늘 개황과 비슷했던 과거 예보를 찾는 중")

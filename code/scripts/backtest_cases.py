@@ -1,4 +1,4 @@
-"""유사 사례 사후 검증 (ADR 0001). LLM을 부르지 않는다.
+"""유사 사례 사후 검증. LLM을 부르지 않는다.
 
     cd code
     python -m scripts.backtest_cases

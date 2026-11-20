@@ -235,3 +235,6 @@ data/weather.db
 data/cache.db
 data/planner.db
 data/planner.db-*
+
+reference/
+.DS_Store

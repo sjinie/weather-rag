@@ -1,4 +1,4 @@
-"""유사 사례: 오늘 개황과 오늘 문단이 비슷했던 과거 날짜 + 그날 선택한 지점의 관측. (ADR 0001)"""
+"""유사 사례: 오늘 개황과 오늘 문단이 비슷했던 과거 날짜 + 그날 선택한 지점의 관측."""
 from dataclasses import dataclass
 
 from domain.prompts import ask_json, parse_selected, select_messages
