@@ -1,4 +1,4 @@
-"""날씨 RAG 챗봇 — 단순 채팅과 RAG 채팅을 나란히 비교한다.
+"""Weather RAG — 단순 채팅과 RAG 채팅을 나란히 비교한다.
 
     cd code
     streamlit run app.py
@@ -15,7 +15,7 @@ CASE_NOTICE = "과거 유사 사례는 참고용이며 예보가 아닙니다."
 NO_CITE = "ⓘ 답변에 인용된 근거가 없습니다."
 ERROR = "답변을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요."
 
-st.set_page_config(page_title="날씨 RAG 챗봇", page_icon="🌦️", layout="wide")
+st.set_page_config(page_title="Weather RAG", page_icon="🌦️", layout="wide")
 
 problems = service.check_ready()
 if problems:
@@ -147,7 +147,7 @@ with st.sidebar:
 
 # ── 본문 ─────────────────────────────────────────────────────────────────────────────
 stn = state.stn
-st.title("🌦️ 날씨 RAG 챗봇")
+st.title("🌦️ Weather RAG")
 st.caption(f"선택한 지점: **{label(stn)}** — 오늘 예보를 과거 유사 사례와 최근 10년 기준값에 비추어 설명합니다.")
 
 if state.report and state.report["stn"] == stn:
