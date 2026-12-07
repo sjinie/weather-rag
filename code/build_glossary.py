@@ -68,6 +68,10 @@ def main() -> None:
 
     store = get_store("climate_docs")
     added = upsert_changed(store, ids, texts, metas)
+    stale = sorted(set(store.get(where={"stn": "common"}, include=[])["ids"]) - set(ids))
+    if stale:  # 자르는 규칙이 바뀌어 더는 만들지 않는 청크(예: 참조 항목)는 지운다. 남기면 계속 검색된다
+        store.delete(ids=stale)
+        print(f"  더는 쓰지 않는 청크 {len(stale)}건 삭제")
     print(f"IPCC 용어 {ipcc_count}개, 기상청 용어 {len(set(m['doc_id'] for m in metas)) - ipcc_count}개 "
           f"→ 청크 {len(ids)}건 (이번에 추가·갱신 {added})")
 
