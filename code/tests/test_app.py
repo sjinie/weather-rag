@@ -59,6 +59,11 @@ class AppTestCase(unittest.TestCase):
         at.chat_input(key="plain_in").set_value("12월 서울 기온은?").run()
         self.assertIn("낮 4\\~6℃, 아침 -3\\~0℃", self.chat_markdown(at))
 
+    def test_bold_ending_in_symbol_before_korean_stays_bold(self):
+        at = self.start(FakeLLM(["최고기온은 **20.7℃**였고 **2.2℃ 낮은 수준**이었습니다."]))
+        at.chat_input(key="plain_in").set_value("어제 서울 기온은?").run()
+        self.assertIn("최고기온은 **20.7**℃였고 **2.2℃ 낮은 수준**이었습니다.", self.chat_markdown(at))
+
     def test_rag_location_switches_station_after_confirm(self):
         at = self.start(FakeLLM([NO_PLAN, "강릉은 맑습니다 [근거 2]"]))
         at.chat_input(key="rag_in").set_value("강릉 날씨 어때?").run()

@@ -5,6 +5,8 @@
 
 지점을 채팅·조건 탐색 카드에서 바꿀 때는 selectbox의 key("stn")를 콜백 안에서 고친다. 위젯을 그린 뒤 본문에서 고치면 오류가 나거나 선택이 한 번 무시된다.
 """
+import re
+
 import streamlit as st
 
 import service
@@ -50,7 +52,8 @@ def label(stn: str) -> str:
 
 
 def md(text: str) -> str:
-    """'4~6℃, -3~0℃' 같은 범위 표기가 Markdown 취소선으로 그려지지 않게 한다."""
+    """'4~6℃'가 취소선으로, '**20.7℃**였다'가 별표 그대로 그려지지 않게 한다."""
+    text = re.sub(r"\*\*([^*\n]+?)([^\w\s*]+)\*\*(?=\w)", r"**\1**\2", text)
     return text.replace("~", "\\~")
 
 
