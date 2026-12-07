@@ -3,7 +3,9 @@
 retrieve: 지점 정보·오늘 개황은 항상, 유사 사례·외부 문서는 프롬프트1이 필요하다고 할 때만 모은다.
 generate: 프롬프트3으로 근거만 써서 답한다.
 """
-from dataclasses import dataclass
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Callable, TypedDict
 
@@ -15,9 +17,12 @@ from domain.kma import fetch_latest_forecast, fetch_today_obs, live_forecast_doc
 from domain.prompts import SOURCES, Plan, answer_messages, ask_json, parse_plan, plan_messages
 from domain.stations import OFFICES, anomaly_sentence, office_for
 from domain.weather_db import get_baseline
-from rag.collect import collect, search_docs, select_stations
+from rag.collect import collect
 from rag.evidence import SOURCE_KIND, Evidence, evidence_block, merge
+from rag.retriever import search_docs, select_stations
 from rag.store import upsert_changed
+
+LIVE_TTL = 600  # 초. 기상청 실시간 응답을 기억하는 시간 (관측은 매시, 개황은 하루 3번 바뀐다)
 
 
 @dataclass
@@ -31,6 +36,7 @@ class Deps:
     cache: object
     stations: dict
     on_step: Callable[[str], None]
+    live_cache: dict = field(default_factory=dict)
 
 
 class GraphState(TypedDict):
@@ -41,9 +47,24 @@ class GraphState(TypedDict):
     force_cases: bool   # "오늘 날씨 리포트"는 질문과 상관없이 유사 사례를 넣는다 (F2010)
     place_resolved: bool  # 지점 후보를 이미 골랐으면 다시 묻지 않는다
     candidates: list[str]  # 지역을 특징으로만 말한 질문이면 답 대신 지점 후보를 돌려준다
+    plan: Plan | None   # 프롬프트1의 판단. 평가 스크립트가 라우팅을 채점하는 데 쓴다
     evidence: list[Evidence]
     steps: list[str]
     answer: str
+
+
+def live(deps: Deps, key: tuple, fetch):
+    """기상청 실시간 호출을 LIVE_TTL 동안 기억한다. 응답이 0.3~40초로 흔들려, 질문마다 다시 받으면 그만큼 답이 늦는다.
+
+    실패(예외)와 '없음'은 기억하지 않아 다음 질문에서 다시 시도한다.
+    """
+    hit = deps.live_cache.get(key)
+    if hit and time.monotonic() - hit[0] < LIVE_TTL:
+        return hit[1]
+    value = fetch()
+    if value:
+        deps.live_cache[key] = (time.monotonic(), value)
+    return value
 
 
 def build_graph(deps: Deps):
@@ -58,20 +79,26 @@ def build_graph(deps: Deps):
         info = deps.stations[stn]
         office = office_for(info["fct_id"])
 
-        # (1) 지점 정보: 지점 프로필 + 오늘 관측을 최근 10년 기준값과 비교한 문장
-        meta = deps.station_meta.get(ids=[stn], include=["documents", "metadatas"])
-        base = get_baseline(deps.db, stn, now.strftime("%m%d")) or {}
-        try:  # 기상청 API가 늦거나 실패해도 DB에 있는 근거로 답한다
-            obs = fetch_today_obs(stn, now.date()) or {}
-        except RuntimeError:
-            obs = {}
-            step("오늘 관측을 받지 못했습니다")
-        station = [Evidence("지점 정보", f"station:{stn}", meta["metadatas"][0]["title"], meta["metadatas"][0]["url"],
-                            f"{meta['documents'][0]}\n오늘({now:%Y-%m-%d}, 지금까지) 관측: {anomaly_sentence(obs, base)}")]
+        def station_evidence() -> list[Evidence]:
+            """(1) 지점 정보: 지점 프로필 + 오늘 관측을 최근 10년 기준값과 비교한 문장"""
+            meta = deps.station_meta.get(ids=[stn], include=["documents", "metadatas"])
+            base = get_baseline(deps.db, stn, now.strftime("%m%d")) or {}
+            try:  # 기상청 API가 늦거나 실패해도 DB에 있는 근거로 답한다
+                obs = obs_job.result() or {}
+            except RuntimeError:
+                obs = {}
+                step("오늘 관측을 받지 못했습니다")
+            return [Evidence("지점 정보", f"station:{stn}", meta["metadatas"][0]["title"], meta["metadatas"][0]["url"],
+                             f"{meta['documents'][0]}\n오늘({now:%Y-%m-%d}, 지금까지) 관측: {anomaly_sentence(obs, base)}")]
+
+        # 오늘 관측은 근거를 합칠 때에야 쓰이므로, 받는 동안 개황·프롬프트1·검색을 먼저 진행한다
+        pool = ThreadPoolExecutor(max_workers=1)
+        obs_job = pool.submit(live, deps, ("obs", stn, now.date()), lambda: fetch_today_obs(stn, now.date()))
+        pool.shutdown(wait=False)
 
         # (2) 오늘 개황: 항목 자체 문서. 항상 넣고 live_forecasts에 색인한다 (F2003·F2004)
         try:
-            forecast = fetch_latest_forecast(office, now)
+            forecast = live(deps, ("forecast", office), lambda: fetch_latest_forecast(office, now))
         except RuntimeError:
             forecast = None
         today = []
@@ -95,7 +122,8 @@ def build_graph(deps: Deps):
             found = select_stations(deps.llm, deps.station_meta, plan.place)
             if found and found != [stn]:
                 step(f"'{plan.place}'에 맞는 지점 {len(found)}곳을 찾았습니다")
-                return {"evidence": merge(station, today), "steps": state["steps"] + steps, "candidates": found}
+                return {"evidence": merge(station_evidence(), today), "steps": state["steps"] + steps,
+                        "candidates": found, "plan": plan}
         need_cases = plan.need_cases or state.get("force_cases", False)
 
         # (4) 유사 사례: 같은 관할 지방청 개황 유사도 → 관측 → 프롬프트2 선별
@@ -122,7 +150,8 @@ def build_graph(deps: Deps):
             if not external:
                 step("외부 문서에서 관련 내용을 찾지 못했습니다")
 
-        return {"evidence": merge(station, today, cases, external), "steps": state["steps"] + steps, "candidates": []}
+        return {"evidence": merge(station_evidence(), today, cases, external), "steps": state["steps"] + steps,
+                "candidates": [], "plan": plan}
 
     def generate(state: GraphState) -> dict:
         if state.get("candidates"):

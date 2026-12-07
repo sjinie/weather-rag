@@ -1,11 +1,9 @@
-"""외부 문서 수집·색인(F2003~F2005, F2016)과 근거 검색(F2006, F2014).
+"""외부 문서 수집·색인(F2003~F2005, F2016). 검색은 rag/retriever.py.
 
 질문 시 수집 출처(위키·NASA·NOAA): 검색어 → 후보 → 프롬프트2 선별 → 본문 → 청킹 → climate_docs 색인.
-미리 색인된 고정 문서(IPCC·기상청 용어)는 검색만 한다.
 """
 from datetime import date
 
-from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from config import CONFIG
@@ -70,36 +68,3 @@ def collect(llm, store, cache_conn, stn: str, question: str, plan, on_step) -> l
     for source, query in searched:
         mark_query(cache_conn, stn, source, query)
     return titles
-
-
-def select_stations(llm, station_meta, condition: str, k: int = 15) -> list[str]:
-    """자연어 조건에 맞는 지점(F2011): 지점 프로필 유사도 상위 k곳 → 프롬프트2가 조건에 맞는 곳만 고른다."""
-    docs = station_meta.similarity_search(condition, k=k)
-    items = [(i, d.metadata.get("name", d.id), " ".join(d.page_content.splitlines()[:2])) for i, d in enumerate(docs, 1)]
-    picked = ask_json(llm, select_messages("stations", items, condition),
-                      lambda text: parse_selected(text, set(range(1, len(docs) + 1))))
-    return [docs[i - 1].id for i in picked or []]
-
-
-def search_docs(store, stn: str, plan) -> list[Document]:
-    """검색어가 있는 출처마다 그 출처 언어의 검색어로, 이 지점이 모은 문서와 공통 문서에서만 찾는다.
-
-    출처·검색어별 결과를 순위대로 번갈아 합쳐 top_k개까지. search_type이 mmr이면 다양성을 고려한다(F2014).
-    """
-    rag = CONFIG["rag"]
-    ranked = []
-    for source, queries in plan.queries.items():
-        for query in queries:
-            where = {"$and": [{"source_type": source}, {"stn": {"$in": [stn, "common"]}}]}
-            if rag["search_type"] == "mmr":
-                ranked.append(store.max_marginal_relevance_search(query, k=rag["top_k"], fetch_k=rag["fetch_k"],
-                                                                  filter=where))
-            else:
-                ranked.append(store.similarity_search(query, k=rag["top_k"], filter=where))
-    merged, seen = [], set()
-    for rank in range(rag["top_k"]):
-        for docs in ranked:
-            if rank < len(docs) and docs[rank].id not in seen and len(merged) < rag["top_k"]:
-                seen.add(docs[rank].id)
-                merged.append(docs[rank])
-    return merged

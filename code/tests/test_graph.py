@@ -83,6 +83,17 @@ class GraphTest(unittest.TestCase):
         self.assertIn("오늘 개황을 받지 못했습니다", out["steps"])
         self.assertIn("오늘 관측을 받지 못했습니다", out["steps"])
 
+    def test_live_kma_calls_are_remembered_between_questions(self):
+        calls = []
+        deps = make_deps(self.tmp.name, FakeLLM([NO_PLAN, "답", NO_PLAN, "답"]))
+        state = {"stn": "108", "question": "오늘 어때?", "history": [], "now": NOW, "force_cases": False,
+                 "place_resolved": False, "evidence": [], "steps": [], "answer": "", "candidates": []}
+        with patch("rag.graph.fetch_latest_forecast", lambda office, now: calls.append("개황") or TODAY), \
+                patch("rag.graph.fetch_today_obs", lambda stn, today: calls.append("관측") or OBS):
+            build_graph(deps).invoke(state)
+            build_graph(deps).invoke(state)
+        self.assertEqual(sorted(calls), ["개황", "관측"])  # 두 번째 질문은 기상청을 다시 부르지 않는다
+
     def test_plan_failure_still_answers(self):
         out = self.run_graph(FakeLLM(["모름", "여전히 모름", "기본 근거로 답함"]))
         self.assertEqual(out["answer"], "기본 근거로 답함")

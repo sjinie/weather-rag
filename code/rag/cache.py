@@ -29,11 +29,15 @@ def put_selection(conn: sqlite3.Connection, stn: str, tmfc: str, doc_ids: list[s
     conn.commit()
 
 
+def _key(query: str) -> str:
+    return "".join(query.split()).lower()  # "온실 효과"와 "온실효과", "El Niño"와 "el niño"는 같은 검색어로 본다
+
+
 def seen_query(conn: sqlite3.Connection, stn: str, source: str, query: str) -> bool:
     return conn.execute("SELECT 1 FROM queries WHERE stn = ? AND source = ? AND query = ?",
-                        [stn, source, query]).fetchone() is not None
+                        [stn, source, _key(query)]).fetchone() is not None
 
 
 def mark_query(conn: sqlite3.Connection, stn: str, source: str, query: str) -> None:
-    conn.execute("INSERT OR IGNORE INTO queries VALUES (?, ?, ?)", [stn, source, query])
+    conn.execute("INSERT OR IGNORE INTO queries VALUES (?, ?, ?)", [stn, source, _key(query)])
     conn.commit()

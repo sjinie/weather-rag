@@ -19,6 +19,7 @@ issue_hour = "05"        # 하루 3회(05·11·17시) 중 이 발표분만 쓴�
 chunk_size = 1000        # 외부 문서 청크 크기(자)
 chunk_overlap = 200      # 청크 중복 길이(자)
 top_k = 4                # 근거로 넣을 외부 문서 청크 수
+max_distance = 1.3       # 검색어와의 거리(제곱 L2 = 2 - 2×코사인 유사도)가 이보다 먼 청크는 근거에 넣지 않는다
 fetch_k = 20             # MMR일 때 먼저 가져올 후보 수
 search_type = "similarity"   # "similarity" 또는 "mmr" (F2014)
 case_candidates = 10     # 유사 사례 후보 수

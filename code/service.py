@@ -18,7 +18,7 @@ from domain.prompts import PLAIN_SYSTEM
 from domain.stations import LABELS, VARIABLES, classify, match_stations
 from domain.weather_db import DB_PATH, connect, get_baseline
 from rag.cache import connect_cache
-from rag.collect import select_stations
+from rag.retriever import select_stations
 from rag.evidence import Evidence, cited
 from rag.graph import Deps, build_graph
 from rag.store import get_store
@@ -41,6 +41,8 @@ class Answer:
     steps: list[str]
     has_cases: bool                     # 유사 사례가 문맥에 들어갔으면 "예보가 아님" 안내를 붙인다
     candidates: list[str] = field(default_factory=list)  # 비어 있지 않으면 답 대신 "어느 지점으로?"를 묻는다
+    evidence: list[Evidence] = field(default_factory=list)  # 문맥에 넣은 근거 전체 (평가용. 화면은 cited만 쓴다)
+    plan: object = None                                     # 프롬프트1의 판단 (평가용)
 
 
 def collection_counts() -> dict[str, int]:
@@ -80,9 +82,9 @@ class Service:
         history = [{**m, "content": CITATION.sub("", m["content"])} for m in history]
         out = graph.invoke({"stn": stn, "question": question, "history": history, "now": now(),
                             "force_cases": force_cases, "place_resolved": place_resolved,
-                            "evidence": [], "steps": [], "answer": "", "candidates": []})
+                            "evidence": [], "steps": [], "answer": "", "candidates": [], "plan": None})
         return Answer(out["answer"], cited(out["answer"], out["evidence"]), out["steps"],
-                      any(e.kind == "유사 사례" for e in out["evidence"]), out["candidates"])
+                      any(e.kind == "유사 사례" for e in out["evidence"]), out["candidates"], out["evidence"], out["plan"])
 
     def plain_chat(self, history: list[dict]) -> str:
         """단순 채팅: 전문가 역할과 대화 기록만. 근거·지점·날짜 정보 없음 (F2015 비교용)."""

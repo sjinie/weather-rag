@@ -25,16 +25,13 @@ def upsert_changed(store: Chroma, ids: list[str], texts: list[str], metadatas: l
 
     반환값은 추가·갱신한 건수. 같은 ID는 덮어쓰기만 된다.
     """
-    existing, offset = {}, 0
-    while True:  # 한 번에 다 읽으면 SQLite 변수 개수 한도(too many SQL variables)에 걸려 나눠 읽는다
-        page = store.get(include=["documents", "metadatas"], limit=5000, offset=offset)
+    batch = CONFIG["chroma"]["embed_batch"]
+    existing = {}
+    for start in range(0, len(ids), batch):  # 넣으려는 ID만 읽는다. 컬렉션 전체를 읽으면 질문마다 색인 크기만큼 느려진다
+        page = store.get(ids=ids[start:start + batch], include=["documents", "metadatas"])
         existing.update({i: (d, m) for i, d, m in zip(page["ids"], page["documents"], page["metadatas"])})
-        if len(page["ids"]) < 5000:
-            break
-        offset += 5000
     meta_only = [i for i, doc_id in enumerate(ids)
                  if doc_id in existing and existing[doc_id][0] == texts[i] and existing[doc_id][1] != metadatas[i]]
-    batch = CONFIG["chroma"]["embed_batch"]
     for start in range(0, len(meta_only), batch):
         chunk = meta_only[start:start + batch]
         store._collection.update(ids=[ids[i] for i in chunk], metadatas=[metadatas[i] for i in chunk])

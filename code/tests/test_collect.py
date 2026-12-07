@@ -7,7 +7,8 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 from config import CONFIG
 from domain.prompts import Plan
 from rag.cache import connect_cache
-from rag.collect import collect, search_docs
+from rag.collect import collect
+from rag.retriever import search_docs
 from rag.sources import Candidate, Doc
 from rag.store import get_store
 from tests.fakes import FakeLLM
@@ -61,6 +62,12 @@ class CollectTest(unittest.TestCase):
         self.run_collect({"wiki": wiki}, plan(wiki=["열대야"]), FakeLLM([]))
         self.assertEqual(wiki.searches, 1)  # 두 번째는 검색도 LLM 호출도 하지 않는다
 
+    def test_collect_skips_query_differing_only_in_spacing_or_case(self):
+        wiki = FakeAdapter("wiki", {"wiki-1": "온실 효과 설명"})
+        self.run_collect({"wiki": wiki}, plan(wiki=["온실 효과"]), FakeLLM(['{"selected": [1]}']))
+        self.run_collect({"wiki": wiki}, plan(wiki=["온실효과"]), FakeLLM([]))
+        self.assertEqual(wiki.searches, 1)
+
     def test_collect_skips_failed_source(self):
         wiki = FakeAdapter("wiki", {"wiki-1": "열대야는 밤에도 더운 현상이다."})
         nasa = FakeAdapter("nasa", {}, fail=True)
@@ -94,6 +101,21 @@ class SearchDocsTest(unittest.TestCase):
                 with patch.dict(CONFIG["rag"], {"search_type": search_type}):
                     ids = [d.id for d in search_docs(store, "108", plan(wiki=["열대야"], kma_terms=["열대야"]))]
                 self.assertEqual(sorted(ids), ["108:wiki-1:0", "common:kma_terms:x:0"], search_type)
+
+    def test_far_chunks_are_not_evidence(self):
+        """맞는 문서가 없으면 가장 가까운 청크라도 근거로 쓰지 않는다."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            store = get_store("climate_docs", DeterministicFakeEmbedding(size=64), tmp)
+            store.add_texts(["온실 효과 설명"], ids=["108:wiki-1:0"],
+                            metadatas=[{"source_type": "wiki", "stn": "108", "doc_id": "wiki-1"}])
+            near = store.embeddings.embed_documents(["온실 효과 설명"])[0]
+            vectors = {"온실효과": near, "장마": [-x for x in near]}
+            for search_type in ("similarity", "mmr"):
+                with patch.dict(CONFIG["rag"], {"search_type": search_type, "max_distance": 1.3}), \
+                        patch("rag.retriever.embed_queries", lambda store, p: {("wiki", q): vectors[q] for q in p.queries["wiki"]}):
+                    hit = search_docs(store, "108", plan(wiki=["온실효과"]))
+                    miss = search_docs(store, "108", plan(wiki=["장마"]))
+                self.assertEqual(([d.id for d in hit], miss), (["108:wiki-1:0"], []), search_type)
 
 
 if __name__ == "__main__":
