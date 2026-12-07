@@ -62,7 +62,7 @@ retrieve 노드가 근거를 다음 순서로 모으고, **문서 ID가 같으�
 
 **숫자 계산은 LLM에 맡기지 않는다.** 기준값과의 차이, "매우 낮음~매우 높음" 판정(z = 차이/표준편차, ±1·±2 경계)은 코드(`domain/stations.py`)가 계산해 문장으로 넘긴다.
 
-모델은 프롬프트 3개와 단순 채팅 모두 `gpt-6-luna`(SSAFY GMS), 임베딩은 `text-embedding-3-small`.
+모델은 프롬프트 3개와 단순 채팅 모두 `gpt-5-mini`(SSAFY GMS), 임베딩은 `text-embedding-3-small`. `gpt-6-luna`와의 비교는 [RAG_평가와_개선.md](RAG_평가와_개선.md) 8장.
 
 ## 5. 청크 크기·중복 길이·Top-k
 

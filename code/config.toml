@@ -1,7 +1,7 @@
 
 [llm]
 base_url = "https://gms.ssafy.io/gmsapi/api.openai.com/v1/"
-chat_model = "gpt-6-luna"
+chat_model = "gpt-5-mini"
 embedding_model = "text-embedding-3-small"
 
 [climate]
