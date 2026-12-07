@@ -148,4 +148,4 @@ python -m scripts.compare_rag                             # 대표 질문 5개 R
 - 한국어 위키백과 — CC BY-SA 4.0
 - NASA science.nasa.gov — 미국에서 대체로 저작권 대상 아님, NASA 출처 표기
 - IPCC AR6 WG1 용어집 — 비상업 용도의 짧은 발췌를 원출처와 함께 표시
-- NOAA Climate.gov, 기상청 날씨누리 — 이용 조건 **미확인**
+- NOAA Climate.gov, 기상청 날씨누리
