@@ -78,7 +78,7 @@ streamlit run app.py
 
 ```bash
 cd code
-python -m unittest discover -s tests                      # 단위·화면 테스트 79개 (네트워크·LLM 없이)
+python -m unittest discover -s tests                      # 단위·화면 테스트 80개 (네트워크·LLM 없이)
 python -m scripts.eval_rag retrieval                      # 검색 단독 평가 (LLM 호출 없음)
 python -m scripts.eval_rag e2e --label after --fresh      # 골든 질문 40개 → data/eval/runs/after.json
 python -m scripts.eval_rag report baseline after          # 저장된 실행 비교
@@ -89,11 +89,24 @@ python -m scripts.compare_rag                             # 대표 질문 5개 R
 
 검색·청킹 값(청크 1,000자/200자, top_k 4, 거리 상한 1.3, 검색 방식)과 모델명은 `code/config.toml`에 있고, `--set top_k=8`처럼 한 번의 평가 실행에서만 바꿔 볼 수 있습니다.
 
-## 화면
+## 시연
+
+앱을 띄워 직접 질문하고 찍은 화면입니다(2026-12-07, 서울 지점).
+
+| 특보 기준 질문 | 과거 유사 사례 질문 |
+|---|---|
+| ![특보 기준 질문](docs/screenshots/05-terms.png) | ![유사 사례 질문](docs/screenshots/06-cases.png) |
+| "한파경보 기준이 뭐야?" — 미리 색인한 기상청 특보 발표기준에서 찾아 답하고 원문 링크를 붙입니다. | "오늘 같은 예보가 나왔던 날 서울의 실제 최고기온은?" — 오늘 개황과 비슷했던 날을 찾아 그날 관측값으로 답합니다. |
+
+| 채팅 속 지명으로 지점 바꾸기 | 근거에 없는 질문 |
+|---|---|
+| ![지점 바꾸기](docs/screenshots/07-location.png) | ![근거에 없는 질문](docs/screenshots/08-abstain.png) |
+| 서울을 보던 중 "부산은 오늘 우산 챙겨야 해?"라고 물으면 어느 지점으로 답할지 먼저 묻습니다. | "1950년 1월 1일 서울 최저기온은?" — 관측은 최근 10년치만 있어 근거에서 확인되지 않는다고 답합니다. |
 
 | 오늘 날씨 리포트 | 조건으로 지점 찾기 | 근거 찾는 과정 |
 |---|---|---|
 | ![리포트](docs/screenshots/02-report.png) | ![조건 탐색](docs/screenshots/03-explore.png) | ![진행 상태](docs/screenshots/04-steps.png) |
+| 오늘 관측을 최근 10년 기준값과 비교한 표와 해설 | "겨울에 아주 춥고 산이 많은 곳"에 맞는 지점 후보 | 답하기 전에 거친 단계를 펼쳐 볼 수 있습니다 |
 
 ## 과제 기능 대조 (2회차)
 
