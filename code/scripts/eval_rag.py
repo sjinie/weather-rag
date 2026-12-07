@@ -219,9 +219,9 @@ def report(labels: list[str]) -> None:
             for name, sec in r.get("stages", {}).items():
                 stage_sum[name.replace("생성·기타", "생성")] += sec
         col = {name: f"{sum(v)}/{len(v)} ({sum(v) / len(v):.0%})" for name, v in scores.items()}
-        if "evidence" not in records[0]:
+        if not records or "evidence" not in records[0]:
             columns.append(col)
-            failures.append(f"{label} ({run['ran_at']}, {len(records)}문항, 단순 채팅) 실패: " + ", ".join(
+            failures.append(f"{label} ({run['ran_at']}, {len(records)}문항{', 단순 채팅' if records else ''}) 실패: " + ", ".join(
                 r["id"] for r in records if not all(grade(gold[r["id"]], r).values())))
             continue
         judged = [r["judge"] for r in records if r["judge"] and r["judge"]["claims"]]
@@ -236,7 +236,8 @@ def report(labels: list[str]) -> None:
         col["2회차에 다시 수집함"] = f"{sum(r['recollected'] for r in ext)}/{len(ext)}"
         for name, key, rs in (("전체", "t1", records), ("외부 문서 질문", "t1", ext), ("외부 문서 질문 2회차", "t2", ext)):
             ts = [r[key] for r in rs]
-            col[f"처리 시간 · {name}"] = f"평균 {statistics.mean(ts):.1f}초 / 중앙 {statistics.median(ts):.1f}초 / 최대 {max(ts):.1f}초"
+            col[f"처리 시간 · {name}"] = (f"평균 {statistics.mean(ts):.1f}초 / 중앙 {statistics.median(ts):.1f}초 / 최대 {max(ts):.1f}초"
+                                      if ts else "-")
         for name, total in stage_sum.items():
             col[f"단계 평균 · {name}"] = f"{total / len(records):.1f}초"
         columns.append(col)
