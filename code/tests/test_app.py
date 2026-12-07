@@ -54,6 +54,11 @@ class AppTestCase(unittest.TestCase):
         self.assertEqual(at.session_state.histories["108"]["rag"], [])
         self.assertEqual(len(at.exception), 0)
 
+    def test_range_tilde_is_not_rendered_as_strikethrough(self):
+        at = self.start(FakeLLM(["낮 4~6℃, 아침 -3~0℃"]))
+        at.chat_input(key="plain_in").set_value("12월 서울 기온은?").run()
+        self.assertIn("낮 4\\~6℃, 아침 -3\\~0℃", self.chat_markdown(at))
+
     def test_rag_location_switches_station_after_confirm(self):
         at = self.start(FakeLLM([NO_PLAN, "강릉은 맑습니다 [근거 2]"]))
         at.chat_input(key="rag_in").set_value("강릉 날씨 어때?").run()

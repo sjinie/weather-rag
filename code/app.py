@@ -50,6 +50,11 @@ def label(stn: str) -> str:
     return f"{info['name']}({stn}) · {info['sido']}"
 
 
+def md(text: str) -> str:
+    """'4~6℃, -3~0℃' 같은 범위 표기가 Markdown 취소선으로 그려지지 않게 한다."""
+    return text.replace("~", "\\~")
+
+
 def history(stn: str) -> dict:
     return state.histories.setdefault(stn, {"plain": [], "rag": []})
 
@@ -149,7 +154,7 @@ if state.report and state.report["stn"] == stn:
     with st.container(border=True):
         st.subheader(f"오늘 날씨 리포트 · {label(stn)}")
         st.dataframe(state.report["rows"], hide_index=True, width="stretch")
-        st.markdown(state.report["message"]["content"])
+        st.markdown(md(state.report["message"]["content"]))
         render_sources(state.report["message"])
 
 left, right = st.columns(2)
@@ -160,16 +165,16 @@ with left:
     st.caption("근거 없이 LLM만으로 답합니다.")  # 두 열의 설명이 같은 줄 수여야 아래 대화창 높이가 맞는다
     box = st.container(height=560)
     for m in chats["plain"]:
-        box.chat_message(m["role"]).markdown(m["content"])
+        box.chat_message(m["role"]).markdown(md(m["content"]))
     st.chat_input("단순 채팅에 질문하기", key="plain_in", on_submit=on_plain_submit)
     if state.pending_plain:
         question, state.pending_plain = state.pending_plain, None
         chats["plain"].append({"role": "user", "content": question})
-        box.chat_message("user").markdown(question)
+        box.chat_message("user").markdown(md(question))
         with box.chat_message("assistant"), st.spinner("답하는 중..."):
             try:
                 reply = svc.plain_chat(plain_history(chats["plain"]))
-                st.markdown(reply)
+                st.markdown(md(reply))
                 chats["plain"].append({"role": "assistant", "content": reply})
             except Exception:
                 st.error(ERROR)
@@ -180,7 +185,7 @@ with right:
     box = st.container(height=560)
     for m in chats["rag"]:
         with box.chat_message(m["role"]):
-            st.markdown(m["content"])
+            st.markdown(md(m["content"]))
             if m["role"] == "assistant":
                 render_sources(m)
     if state.candidates:  # 대화창 안에 띄워야 왼쪽 대화창과 높이가 어긋나지 않는다
@@ -194,7 +199,7 @@ with right:
         question, state.pending_rag = state.pending_rag, None
         before = plain_history(chats["rag"])
         chats["rag"].append({"role": "user", "content": question})
-        box.chat_message("user").markdown(question)
+        box.chat_message("user").markdown(md(question))
         with box.chat_message("assistant"):
             with st.status("근거를 찾는 중...") as status:
                 try:
@@ -210,6 +215,6 @@ with right:
                 st.rerun()
             if answer:
                 message = answer_message(answer)
-                st.markdown(message["content"])
+                st.markdown(md(message["content"]))
                 render_sources(message)
                 chats["rag"].append(message)
