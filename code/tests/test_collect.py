@@ -1,3 +1,4 @@
+import math
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -7,7 +8,8 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 from config import CONFIG
 from domain.prompts import Plan
 from rag.cache import connect_cache
-from rag.collect import collect, search_docs
+from rag.collect import collect
+from rag.retriever import search_docs
 from rag.sources import Candidate, Doc
 from rag.store import get_store
 from tests.fakes import FakeLLM
@@ -59,7 +61,13 @@ class CollectTest(unittest.TestCase):
         wiki = FakeAdapter("wiki", {"wiki-1": "열대야는 밤에도 더운 현상이다."})
         self.run_collect({"wiki": wiki}, plan(wiki=["열대야"]), FakeLLM(['{"selected": [1]}']))
         self.run_collect({"wiki": wiki}, plan(wiki=["열대야"]), FakeLLM([]))
-        self.assertEqual(wiki.searches, 1)  # 두 번째는 검색도 LLM 호출도 하지 않는다
+        self.assertEqual(wiki.searches, 1)
+
+    def test_collect_skips_query_differing_only_in_spacing_or_case(self):
+        wiki = FakeAdapter("wiki", {"wiki-1": "온실 효과 설명"})
+        self.run_collect({"wiki": wiki}, plan(wiki=["온실 효과"]), FakeLLM(['{"selected": [1]}']))
+        self.run_collect({"wiki": wiki}, plan(wiki=["온실효과"]), FakeLLM([]))
+        self.assertEqual(wiki.searches, 1)
 
     def test_collect_skips_failed_source(self):
         wiki = FakeAdapter("wiki", {"wiki-1": "열대야는 밤에도 더운 현상이다."})
@@ -68,10 +76,10 @@ class CollectTest(unittest.TestCase):
                                   FakeLLM(['{"selected": [1]}']))
         self.assertEqual(titles, ["제목 wiki-1"])
         self.assertTrue(any("NASA" in s for s in self.steps))
-        self.assertFalse(any("science.nasa.gov" in s or "?" in s for s in self.steps))  # 주소는 화면에 내지 않는다
+        self.assertFalse(any("science.nasa.gov" in s or "?" in s for s in self.steps))
 
     def test_chunk_size_from_config(self):
-        long_text = "기상 현상 설명 문장입니다. " * 160  # 약 2,400자
+        long_text = "기상 현상 설명 문장입니다. " * 160
         counts = []
         for size, doc_id in ((1000, "wiki-1"), (500, "wiki-2")):
             wiki = FakeAdapter("wiki", {doc_id: long_text})
@@ -94,6 +102,32 @@ class SearchDocsTest(unittest.TestCase):
                 with patch.dict(CONFIG["rag"], {"search_type": search_type}):
                     ids = [d.id for d in search_docs(store, "108", plan(wiki=["열대야"], kma_terms=["열대야"]))]
                 self.assertEqual(sorted(ids), ["108:wiki-1:0", "common:kma_terms:x:0"], search_type)
+
+    def test_far_chunks_are_not_evidence(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            store = get_store("climate_docs", DeterministicFakeEmbedding(size=64), tmp)
+            store.add_texts(["온실 효과 설명"], ids=["108:wiki-1:0"],
+                            metadatas=[{"source_type": "wiki", "stn": "108", "doc_id": "wiki-1"}])
+            near = store.embeddings.embed_documents(["온실 효과 설명"])[0]
+            vectors = {"온실효과": near, "장마": [-x for x in near]}
+            for search_type in ("similarity", "mmr"):
+                with patch.dict(CONFIG["rag"], {"search_type": search_type, "max_distance": 1.3}), \
+                        patch("rag.retriever.embed_queries", lambda store, p: {("wiki", q): vectors[q] for q in p.queries["wiki"]}):
+                    hit = search_docs(store, "108", plan(wiki=["온실효과"]))
+                    miss = search_docs(store, "108", plan(wiki=["장마"]))
+                self.assertEqual(([d.id for d in hit], miss), (["108:wiki-1:0"], []), search_type)
+
+    def test_mmr_picks_among_chunks_within_max_distance(self):
+        a, b = 0.1, 0.1184   # 검색어와의 거리 0.010, 0.014. 셋째는 1.465로 상한 밖이지만 MMR은 앞의 둘과 달라 먼저 고른다
+        vectors = [[math.cos(a), math.sin(a), 0.0], [math.cos(b), math.sin(b), 0.0], [0.2675, -0.5, 0.8236]]
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            store = get_store("climate_docs", DeterministicFakeEmbedding(size=3), tmp)
+            store._collection.add(ids=["108:w:0", "108:w:1", "108:w:2"], embeddings=vectors, documents=["가", "나", "다"],
+                                  metadatas=[{"source_type": "wiki", "stn": "108", "doc_id": "w"}] * 3)
+            with patch.dict(CONFIG["rag"], {"search_type": "mmr", "top_k": 2, "max_distance": 1.3}), \
+                    patch("rag.retriever.embed_queries", lambda store, p: {("wiki", "q"): [1.0, 0.0, 0.0]}):
+                ids = [d.id for d in search_docs(store, "108", plan(wiki=["q"]))]
+        self.assertEqual(ids, ["108:w:0", "108:w:1"])
 
 
 if __name__ == "__main__":

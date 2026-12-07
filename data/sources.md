@@ -1,7 +1,5 @@
 # 데이터·문서 출처와 이용 조건 (NF2007)
 
-3회차 플래너는 [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api)과 GeoNames로 지명을 확인하고, [Open-Meteo Forecast](https://open-meteo.com/en/docs)와 [Sunrise-Sunset.org](https://sunrise-sunset.org/api)에서 시간별 예보와 일광 정보를 받는다. 호출 한도와 출처 표시는 [플래너 이용 조건](../docs/weather_planner/README.md#외부-데이터와-이용-조건)에 기록한다.
-
 확인일: 2026-10-23. 각 출처의 이용 조건은 해당 사이트의 저작권·이용 안내 페이지를 직접 열어 확인한 내용만 적었다. 찾지 못한 항목은 **미확인**이다.
 
 | 출처 | 쓰는 데이터 | 수집 방식 | 이용 조건 | 확인한 곳 |

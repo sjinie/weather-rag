@@ -45,7 +45,6 @@ def main() -> None:
             highs = [c.obs["ta_max"] for c in cases if c.obs["ta_max"] is not None]
             if not highs:
                 continue
-            # 편차 보정: 사례들이 '그날 기준값'보다 얼마나 높고 낮았는지를 오늘 기준값에 더한다 (화면이 보여 주는 방식, Q14)
             deviations = [c.obs["ta_max"] - get_baseline(db, stn, c.date[4:])["ta_max"]
                           for c in cases if c.obs["ta_max"] is not None]
             truth = actual[0]

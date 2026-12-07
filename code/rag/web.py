@@ -1,4 +1,4 @@
-"""허용 출처에만 요청하는 HTTP GET. User-Agent·호출 간격·재시도를 한곳에서 지킨다. (NF2006)"""
+"""허용 출처에만 요청하는 HTTP GET. User-Agent·호출 간격·재시도를 한곳에서 지킨다."""
 import os
 import time
 from urllib.parse import urljoin, urlparse
@@ -41,7 +41,7 @@ def get(url: str, params: dict | None = None, session=requests) -> requests.Resp
     """허용 호스트면 GET한다. 리다이렉트도 같은 검사를 거친다.
 
     429·5xx·연결 오류는 Retry-After(없으면 2초부터 두 배)만큼 기다려 최대 4번 시도한다.
-    실패 메시지에는 URL·쿼리를 넣지 않는다 (NF2004).
+    실패 메시지에는 URL·쿼리를 넣지 않는다.
     """
     host = _check(url)
     wait = 2.0

@@ -1,4 +1,4 @@
-"""RAG 사용 전후 비교 (F2015)와 응답 시간 (NF2001).
+"""RAG 사용 전후 비교와 응답 시간.
 
     cd code
     python -m scripts.compare_rag
@@ -11,7 +11,7 @@ import time
 import service
 from scripts.report import cell, write_section
 
-QUESTIONS = [  # 대표 질문 5개와 지점
+QUESTIONS = [
     ("오늘 서울 기온이 최근 10년 평균보다 높아?", "108"),
     ("오늘 광주 예보와 비슷했던 날에는 실제로 비가 얼마나 왔어?", "156"),
     ("열대야 기준이 뭐야?", "108"),

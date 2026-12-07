@@ -15,7 +15,7 @@ with open(Path(__file__).with_name("config.toml"), "rb") as f:
 
 
 def require_env(name: str) -> str:
-    """키가 없으면 값 대신 이름만 알려 주고 멈춘다. (NF2003, NF2004)"""
+    """키가 없으면 값 대신 이름만 알려 주고 멈춘다."""
     value = os.environ.get(name, "").strip()
     if not value:
         raise SystemExit(f"{name}이(가) 없습니다. 프로젝트 루트의 .env를 확인하세요.")

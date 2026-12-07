@@ -1,4 +1,4 @@
-"""유사도 검색과 MMR 검색의 근거 차이 (F2014).
+"""유사도 검색과 MMR 검색의 근거 차이.
 
     cd code
     python -m scripts.compare_mmr
@@ -11,7 +11,8 @@ from unittest.mock import patch
 import service
 from config import CONFIG
 from domain.prompts import Plan
-from rag.collect import collect, search_docs
+from rag.collect import collect
+from rag.retriever import search_docs
 from scripts.report import cell, write_section
 
 QUESTION = "온실효과가 한반도 여름 기온에 어떤 영향을 줘?"

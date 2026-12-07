@@ -1,6 +1,6 @@
-"""질문 처리 중 생기는 캐시(data/cache.db). 같은 일을 두 번 하지 않는다. (NF2002)
+"""질문 처리 중 생기는 캐시(data/cache.db).
 
-- selection: (지점, 오늘 개황 발표시각)별로 프롬프트2가 고른 유사 사례 ID
+- selection: (지점, 오늘 개황 발표시각+오늘 문단)별로 프롬프트2가 고른 유사 사례 ID
 - queries  : (지점, 출처, 검색어)별로 이미 수집한 검색어
 """
 import json
@@ -29,11 +29,15 @@ def put_selection(conn: sqlite3.Connection, stn: str, tmfc: str, doc_ids: list[s
     conn.commit()
 
 
+def _key(query: str) -> str:
+    return "".join(query.split()).lower()
+
+
 def seen_query(conn: sqlite3.Connection, stn: str, source: str, query: str) -> bool:
     return conn.execute("SELECT 1 FROM queries WHERE stn = ? AND source = ? AND query = ?",
-                        [stn, source, query]).fetchone() is not None
+                        [stn, source, _key(query)]).fetchone() is not None
 
 
 def mark_query(conn: sqlite3.Connection, stn: str, source: str, query: str) -> None:
-    conn.execute("INSERT OR IGNORE INTO queries VALUES (?, ?, ?)", [stn, source, query])
+    conn.execute("INSERT OR IGNORE INTO queries VALUES (?, ?, ?)", [stn, source, _key(query)])
     conn.commit()

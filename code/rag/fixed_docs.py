@@ -3,7 +3,10 @@ from html.parser import HTMLParser
 
 from pypdf import PdfReader
 
-GLOSSARY_HEADERS = {"Annex VII Glossary", "AVII"}  # 쪽마다 용어 글꼴로 찍히는 머리글
+# 쪽마다 용어 글꼴로 찍히는 머리글. 홀수 쪽과 짝수 쪽의 순서가 다르다
+GLOSSARY_HEADERS = {"Annex VII Glossary", "Glossary Annex VII", "AVII"}
+STUB_MAX = 200  # "See X."뿐인 참조 항목은 이보다 짧다
+LEVELS = ("주의보", "경보", "중대경보")
 
 
 def read_glossary_runs(path) -> list[tuple[int, str, str]]:
@@ -18,19 +21,21 @@ def read_glossary_runs(path) -> list[tuple[int, str, str]]:
 
 
 def split_glossary_runs(runs: list[tuple[int, str, str]]) -> list[tuple[str, str, int]]:
-    """(용어, 정의, 용어가 시작한 쪽). 첫 용어 앞의 글과 머리글·쪽 번호는 버린다."""
+    """(용어, 정의, 용어가 시작한 쪽). 머리글·쪽 번호, 첫 용어 앞의 글, 용어집 뒤의 참고문헌, 정의 없이 "See X."뿐인 참조 항목은 버린다."""
     entries, term, parts, page, last_kind = [], "", [], 0, ""
 
     def close():
         text = " ".join(" ".join(parts).split())
-        if term and text:
+        if term and text and not (text.startswith("See ") and len(text) < STUB_MAX):
             entries.append((term, text, page))
 
     for no, kind, text in runs:
-        if not text.strip() or kind == "header" or (kind == "term" and text.strip() in GLOSSARY_HEADERS):
+        if kind == "header" and text.strip() == "References":
+            break
+        if not text.strip() or kind == "header" or (kind == "term" and " ".join(text.split()) in GLOSSARY_HEADERS):
             continue
         if kind == "term" and last_kind == "term":
-            term = f"{term} {text.strip()}"  # 한 용어가 글자 조각 여러 개로 나뉜 경우
+            term = f"{term} {text.strip()}"
         elif kind == "term":
             close()
             term, parts, page = text.strip(), [], no
@@ -42,7 +47,7 @@ def split_glossary_runs(runs: list[tuple[int, str, str]]) -> list[tuple[str, str
 
 
 class _Tables(HTMLParser):
-    """표마다 머리글(thead)과 본문 행을 모은다. 주석 처리된 행은 HTMLParser가 건너뛴다."""
+    """표마다 설명(caption)·머리글(thead)·본문 행을 모은다. 주석 처리된 행은 HTMLParser가 건너뛴다."""
 
     def __init__(self):
         super().__init__()
@@ -50,7 +55,9 @@ class _Tables(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag == "table":
-            self.tables.append({"labels": [], "rows": []})
+            self.tables.append({"caption": "", "labels": [], "rows": []})
+        elif tag == "caption":
+            self.cell = []
         elif tag == "thead":
             self.in_head = True
         elif tag == "tr":
@@ -63,6 +70,9 @@ class _Tables(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "thead":
             self.in_head = False
+        elif tag == "caption" and self.cell is not None and self.tables:
+            self.tables[-1]["caption"] = " ".join("".join(self.cell).split())
+            self.cell = None
         elif tag in ("th", "td") and self.cell is not None and self.row is not None:
             self.row.append(" ".join("".join(self.cell).split()))
             self.cell = None
@@ -79,18 +89,22 @@ class _Tables(HTMLParser):
 
 
 def split_kma_terms(html: str) -> list[tuple[str, str]]:
-    """표의 첫 칸을 용어로, 나머지 칸을 '머리글: 내용 / …'으로 묶는다. 내용이 '-'뿐인 칸은 뺀다."""
+    """표의 첫 칸을 용어로, 나머지 칸을 '(표 설명) 머리글: 내용 / …'으로 묶는다.
+
+    내용이 '-'뿐인 칸은 빼고, 특보 등급 칸은 '폭염주의보: …'처럼 용어와 붙여 쓴다.
+    """
     parser = _Tables()
     parser.feed(html)
     entries = []
     for table in parser.tables:
         labels = table["labels"][1:]
+        context = f"({table['caption']}) " if table["caption"] else ""
         for row in table["rows"]:
             if not row:
                 continue
             values = row[1:]
-            parts = [f"{label}: {v}" if label else v
+            parts = [f"{row[0] if label in LEVELS else ''}{label}: {v}" if label else v
                      for label, v in zip(labels + [""] * len(values), values) if v and v != "-"]
             if parts:
-                entries.append((row[0], " / ".join(parts)))
+                entries.append((row[0], context + " / ".join(parts)))
     return entries

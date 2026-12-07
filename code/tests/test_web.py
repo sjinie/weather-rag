@@ -16,7 +16,7 @@ class WebTest(unittest.TestCase):
         session = FakeSession([])
         with self.assertRaises(BlockedHost):
             get("https://evil.example/x", session=session)
-        self.assertEqual(session.calls, [])  # 요청 자체가 나가지 않아야 한다
+        self.assertEqual(session.calls, [])
 
     def test_redirect_to_disallowed_host_blocked(self):
         session = FakeSession([FakeResponse(302, "", {"Location": "https://evil.example/"})])

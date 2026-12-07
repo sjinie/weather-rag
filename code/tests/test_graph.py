@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from datetime import timedelta
 from unittest.mock import patch
 
 from rag.evidence import Evidence, cited, merge
@@ -43,7 +44,7 @@ class GraphTest(unittest.TestCase):
         out = self.run_graph(FakeLLM([NO_PLAN, "맑습니다 [근거 2]"]))
         self.assertEqual([e.kind for e in out["evidence"]], ["지점 정보", "오늘 개황"])
         self.assertIn("최근 10년 기준값보다", out["evidence"][0].text)
-        self.assertIn("(내일) 오후부터 비", out["evidence"][1].text)  # 이어지는 질문을 위해 개황 전체를 넘긴다
+        self.assertIn("(내일) 오후부터 비", out["evidence"][1].text)
         self.assertEqual(out["answer"], "맑습니다 [근거 2]")
 
     def test_no_external_search_for_today_weather(self):
@@ -66,7 +67,7 @@ class GraphTest(unittest.TestCase):
         out = self.run_graph(llm, question="겨울에 아주 춥고 산이 많은 곳은 여름에 어때?")
         self.assertEqual(len(out["candidates"]), 2)
         self.assertEqual(out["answer"], "")
-        self.assertEqual(len(llm.calls), 2)  # 프롬프트1과 지점 선별만. 답변 LLM은 부르지 않는다
+        self.assertEqual(len(llm.calls), 2)
 
     def test_resolved_place_answers_normally(self):
         out = self.run_graph(FakeLLM([PLACE_PLAN, "대관령 여름 답"]), place_resolved=True)
@@ -82,6 +83,28 @@ class GraphTest(unittest.TestCase):
         self.assertEqual([e.kind for e in out["evidence"]], ["지점 정보"])
         self.assertIn("오늘 개황을 받지 못했습니다", out["steps"])
         self.assertIn("오늘 관측을 받지 못했습니다", out["steps"])
+
+    def test_live_kma_calls_are_remembered_between_questions(self):
+        calls = []
+        deps = make_deps(self.tmp.name, FakeLLM([NO_PLAN, "답", NO_PLAN, "답"]))
+        state = {"stn": "108", "question": "오늘 어때?", "history": [], "now": NOW, "force_cases": False,
+                 "place_resolved": False, "evidence": [], "steps": [], "answer": "", "candidates": []}
+        with patch("rag.graph.fetch_latest_forecast", lambda office, now: calls.append("개황") or TODAY), \
+                patch("rag.graph.fetch_today_obs", lambda stn, today: calls.append("관측") or OBS):
+            build_graph(deps).invoke(state)
+            build_graph(deps).invoke(state)
+        self.assertEqual(sorted(calls), ["개황", "관측"])
+
+    def test_forecast_is_not_reused_after_midnight(self):
+        llm = FakeLLM([NO_PLAN, "답", NO_PLAN, "답"])
+        deps = make_deps(self.tmp.name, llm)
+        before = NOW.replace(hour=23, minute=59)
+        with patch("rag.graph.fetch_latest_forecast", lambda office, now: {**TODAY, "summary": f"{now:%d}일 문단"}):
+            for now in (before, before + timedelta(minutes=2)):
+                build_graph(deps).invoke(
+                    {"stn": "108", "question": "오늘 어때?", "history": [], "now": now, "force_cases": False,
+                     "place_resolved": False, "evidence": [], "steps": [], "answer": "", "candidates": []})
+        self.assertIn("24일 문단", llm.calls[2][-1]["content"])
 
     def test_plan_failure_still_answers(self):
         out = self.run_graph(FakeLLM(["모름", "여전히 모름", "기본 근거로 답함"]))

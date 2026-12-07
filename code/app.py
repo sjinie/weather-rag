@@ -1,11 +1,12 @@
-"""날씨 RAG 챗봇 — 단순 채팅과 RAG 채팅을 나란히 비교한다.
+"""Weather RAG — 단순 채팅과 RAG 채팅을 나란히 비교한다.
 
     cd code
     streamlit run app.py
 
-화면은 service만 부른다. 지점을 다른 곳(채팅·조건 탐색 카드)에서 바꿀 때는 references/streamlit_lab/plus_widget_key.py처럼
-selectbox의 key("stn")를 콜백 안에서 고친다. 위젯을 그린 뒤 본문에서 고치면 오류가 나거나 선택이 한 번 무시된다.
+지점을 채팅·조건 탐색 카드에서 바꿀 때는 selectbox의 key("stn")를 콜백 안에서 고친다. 위젯을 그린 뒤 본문에서 고치면 오류가 나거나 선택이 한 번 무시된다.
 """
+import re
+
 import streamlit as st
 
 import service
@@ -15,7 +16,7 @@ CASE_NOTICE = "과거 유사 사례는 참고용이며 예보가 아닙니다."
 NO_CITE = "ⓘ 답변에 인용된 근거가 없습니다."
 ERROR = "답변을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요."
 
-st.set_page_config(page_title="날씨 RAG 챗봇", page_icon="🌦️", layout="wide")
+st.set_page_config(page_title="Weather RAG", page_icon="🌦️", layout="wide")
 
 problems = service.check_ready()
 if problems:
@@ -31,7 +32,7 @@ def get_service() -> service.Service:
 try:
     svc = get_service()
 except Exception:
-    st.error("서비스를 시작하지 못했습니다. 키와 네트워크를 확인해 주세요.")  # 트레이스백은 보이지 않는다 (NF2004)
+    st.error("서비스를 시작하지 못했습니다. 키와 네트워크를 확인해 주세요.")
     st.stop()
 
 STATIONS = svc.deps.stations
@@ -48,6 +49,12 @@ state.setdefault("explored", [])
 def label(stn: str) -> str:
     info = STATIONS[stn]
     return f"{info['name']}({stn}) · {info['sido']}"
+
+
+def md(text: str) -> str:
+    """'4~6℃'가 취소선으로, '**20.7℃**였다'가 별표 그대로 그려지지 않게 한다."""
+    text = re.sub(r"\*\*([^*\n]+?)([^\w\s*]+)\*\*(?=\w)", r"**\1**\2", text)
+    return text.replace("~", "\\~")
 
 
 def history(stn: str) -> dict:
@@ -70,9 +77,9 @@ def keep_current() -> None:
 
 
 def on_rag_submit() -> None:
-    """채팅에 다른 지점의 지명이 있으면 바꿀지 먼저 묻는다. '양산(우산)'처럼 잘못 잡힐 수 있어 조용히 바꾸지 않는다."""
+    """채팅에 다른 지점의 지명이 있으면 바꿀지 먼저 묻는다."""
     question = state.rag_in
-    state.candidates, state.held_question, state.place_resolved = [], None, False  # 새 질문이면 묻던 선택은 버린다
+    state.candidates, state.held_question, state.place_resolved = [], None, False
     found = svc.resolve_location(question)
     if found and found != [state.stn]:
         state.candidates, state.held_question = found, question
@@ -105,7 +112,6 @@ def plain_history(messages: list[dict]) -> list[dict]:
     return [{"role": m["role"], "content": m["content"]} for m in messages]
 
 
-# ── 사이드바: 지점 선택(F2009), 색인 건수, 조건 탐색(F2011), 오늘 날씨 리포트(F2010) ──────────
 with st.sidebar:
     st.header("지점 선택")
     st.selectbox("질문할 지점", list(STATIONS), key="stn", format_func=label)
@@ -140,16 +146,15 @@ with st.sidebar:
             except Exception:
                 status.update(label=ERROR, state="error")
 
-# ── 본문 ─────────────────────────────────────────────────────────────────────────────
 stn = state.stn
-st.title("🌦️ 날씨 RAG 챗봇")
+st.title("🌦️ Weather RAG")
 st.caption(f"선택한 지점: **{label(stn)}** — 오늘 예보를 과거 유사 사례와 최근 10년 기준값에 비추어 설명합니다.")
 
 if state.report and state.report["stn"] == stn:
     with st.container(border=True):
         st.subheader(f"오늘 날씨 리포트 · {label(stn)}")
         st.dataframe(state.report["rows"], hide_index=True, width="stretch")
-        st.markdown(state.report["message"]["content"])
+        st.markdown(md(state.report["message"]["content"]))
         render_sources(state.report["message"])
 
 left, right = st.columns(2)
@@ -160,16 +165,16 @@ with left:
     st.caption("근거 없이 LLM만으로 답합니다.")  # 두 열의 설명이 같은 줄 수여야 아래 대화창 높이가 맞는다
     box = st.container(height=560)
     for m in chats["plain"]:
-        box.chat_message(m["role"]).markdown(m["content"])
+        box.chat_message(m["role"]).markdown(md(m["content"]))
     st.chat_input("단순 채팅에 질문하기", key="plain_in", on_submit=on_plain_submit)
     if state.pending_plain:
         question, state.pending_plain = state.pending_plain, None
         chats["plain"].append({"role": "user", "content": question})
-        box.chat_message("user").markdown(question)
+        box.chat_message("user").markdown(md(question))
         with box.chat_message("assistant"), st.spinner("답하는 중..."):
             try:
                 reply = svc.plain_chat(plain_history(chats["plain"]))
-                st.markdown(reply)
+                st.markdown(md(reply))
                 chats["plain"].append({"role": "assistant", "content": reply})
             except Exception:
                 st.error(ERROR)
@@ -180,10 +185,10 @@ with right:
     box = st.container(height=560)
     for m in chats["rag"]:
         with box.chat_message(m["role"]):
-            st.markdown(m["content"])
+            st.markdown(md(m["content"]))
             if m["role"] == "assistant":
                 render_sources(m)
-    if state.candidates:  # 대화창 안에 띄워야 왼쪽 대화창과 높이가 어긋나지 않는다
+    if state.candidates:
         with box.chat_message("assistant"):
             st.markdown(f"질문 \"{state.held_question}\"에 다른 지점의 지명이 있습니다. 어느 지점으로 답할까요?")
             for c in state.candidates:
@@ -194,7 +199,7 @@ with right:
         question, state.pending_rag = state.pending_rag, None
         before = plain_history(chats["rag"])
         chats["rag"].append({"role": "user", "content": question})
-        box.chat_message("user").markdown(question)
+        box.chat_message("user").markdown(md(question))
         with box.chat_message("assistant"):
             with st.status("근거를 찾는 중...") as status:
                 try:
@@ -204,12 +209,12 @@ with right:
                     answer = None
                     status.update(label=ERROR, state="error")
             state.place_resolved = False
-            if answer and answer.candidates:  # "산이 많은 곳"처럼 말한 질문: 지점을 고른 뒤 그 지점 대화에서 답한다
+            if answer and answer.candidates:
                 chats["rag"].pop()
                 state.candidates, state.held_question = answer.candidates, question
                 st.rerun()
             if answer:
                 message = answer_message(answer)
-                st.markdown(message["content"])
+                st.markdown(md(message["content"]))
                 render_sources(message)
                 chats["rag"].append(message)

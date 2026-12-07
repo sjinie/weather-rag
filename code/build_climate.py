@@ -29,7 +29,6 @@ def main() -> None:
         rows += year_rows
         print(f"  {year}: {len(year_rows):,}행")
 
-    # 항목 = 지금 운영 중인 지점. 폐쇄된 지점(예: 175 진도, 2019년 8월 종료)은 오늘 날씨와 비교할 수 없어 뺀다
     stations = fetch_stations()
     closed = sorted({r["stn"] for r in rows} - set(stations), key=int)
     if closed:
@@ -67,7 +66,7 @@ def main() -> None:
     meta_store = get_store("station_meta")
     added = upsert_changed(meta_store, ids, texts, metas)
     meta_count = len(meta_store.get(include=[])["ids"])
-    assert meta_count == len(ids), (meta_count, len(ids))  # 로드한 지점 수 = 색인 건수 (명세 4.1)
+    assert meta_count == len(ids), (meta_count, len(ids))
 
     print(f"\n완료 — obs_daily {obs_count:,}행, baseline {base_count:,}행, station_meta {meta_count}건(이번에 추가·갱신 {added})")
     print("관할 지방청별 지점 수: " + ", ".join(

@@ -14,7 +14,7 @@ class PlanTest(unittest.TestCase):
     def test_parse_plan_reads_place_description(self):
         plan = parse_plan('{"need_cases": false, "queries": {}, "place": "겨울에 아주 춥고 산이 많은 곳"}')
         self.assertEqual(plan.place, "겨울에 아주 춥고 산이 많은 곳")
-        self.assertEqual(parse_plan('{"need_cases": false, "queries": {}}').place, "")  # 없으면 빈 문자열
+        self.assertEqual(parse_plan('{"need_cases": false, "queries": {}}').place, "")
         self.assertIsNone(parse_plan('{"need_cases": false, "queries": {}, "place": ["산"]}'))
 
     def test_parse_plan_caps_two_queries(self):
@@ -33,7 +33,7 @@ class PlanTest(unittest.TestCase):
     def test_ask_json_recovers_on_retry(self):
         llm = FakeLLM(["설명부터 할게요", '{"need_cases": true, "queries": {}}'])
         self.assertEqual(ask_json(llm, [{"role": "user", "content": "q"}], parse_plan), Plan(True, EMPTY))
-        self.assertIn("JSON", llm.calls[1][-1]["content"])  # 두 번째 요청은 JSON만 다시 달라고 한다
+        self.assertIn("JSON", llm.calls[1][-1]["content"])
 
     def test_plan_prompt_mentions_languages(self):
         system = plan_messages("서울(108)", "2026-10-23", "오늘 맑음", "열대야 기준이 뭐야?", [])[0]["content"]

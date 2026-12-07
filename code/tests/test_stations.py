@@ -2,7 +2,6 @@ import unittest
 
 from domain.stations import climate_traits, match_stations
 
-# fetch_stations()의 실제 값 일부
 STATIONS = {
     "104": {"name": "북강릉", "address": "강원특별자치도 강릉시 사천면 방동리"},
     "105": {"name": "강릉", "address": "강원특별자치도 강릉시 용강동"},
@@ -47,17 +46,16 @@ class TraitsTest(unittest.TestCase):
 
 class MatchTest(unittest.TestCase):
     def test_match_by_name_and_district(self):
-        self.assertEqual(match_stations("강릉 날씨", STATIONS), ["105"])  # 강릉시 주소인 북강릉보다 이름 일치 우선
-        self.assertEqual(match_stations("북강릉은 어때?", STATIONS), ["104"])  # 긴 이름 안의 '강릉'은 따로 세지 않음
+        self.assertEqual(match_stations("강릉 날씨", STATIONS), ["105"])
+        self.assertEqual(match_stations("북강릉은 어때?", STATIONS), ["104"])
         self.assertEqual(match_stations("정선 비 와?", STATIONS), ["217"])
-        self.assertEqual(match_stations("종로구 오늘 추워?", STATIONS), ["108"])  # 이름이 없으면 시·군·구
+        self.assertEqual(match_stations("종로구 오늘 추워?", STATIONS), ["108"])
 
     def test_match_ignores_names_inside_other_words(self):
-        # 최종 리뷰에서 실제 97개 지점으로 지점이 바뀌던 문장들
         for text in ("남해안에 비 많이 와?", "동해안 너울 조심해야 해?", "한파가 강화된다는데 내일 추워?",
                      "태백산맥 때문에 푄 현상이 생겨?", "부여된 특보 있어?"):
             self.assertEqual(match_stations(text, STATIONS), [], text)
-        self.assertEqual(match_stations("남해는 오늘 어때?", STATIONS), ["295"])  # 조사가 붙은 지명은 그대로
+        self.assertEqual(match_stations("남해는 오늘 어때?", STATIONS), ["295"])
         self.assertEqual(match_stations("강화 날씨", STATIONS), ["201"])
 
     def test_match_ambiguous_and_none(self):

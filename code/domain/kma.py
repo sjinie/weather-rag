@@ -10,12 +10,9 @@ from config import DATA_DIR, require_env
 API_URL = "https://apihub.kma.go.kr/api/typ01/url"
 RAW_DIR = DATA_DIR / "raw"
 
-# 근거에 보여 줄 원문 출처. API 주소에는 키가 들어 있어 화면에 쓸 수 없다. (F2008, NF2004)
 ASOS_SOURCE_URL = "https://data.kma.go.kr/data/grnd/selectAsosRltmList.do?pgmNo=36"
-# shortcut: 과거 개황마다 열어 볼 공개 주소를 아직 못 찾아 API허브 첫 화면을 쓴다. 찾으면 개황별 주소로 바꾼다.
 FORECAST_SOURCE_URL = "https://apihub.kma.go.kr/"
 
-# 질문을 처리하는 중의 호출은 빌드용(180초 × 4회)보다 짧게 끝낸다. 실패하면 그 근거만 빼고 답한다.
 LIVE = {"timeout": 10, "max_retries": 2}
 
 # kma_sfcdd3 응답의 열 위치(0부터). 전체 목록은 help=1로 확인할 수 있다.
@@ -23,7 +20,7 @@ COLUMNS = {"ta_avg": 10, "ta_max": 11, "ta_min": 13, "hm_avg": 18, "ws_avg": 2, 
 
 
 def request_kma(path: str, params: dict, max_retries: int = 4, timeout: float = 180) -> str:
-    """API허브를 호출해 본문을 돌려준다. 429·5xx·연결 오류는 기다렸다가 다시 시도한다. (NF2006)"""
+    """API허브를 호출해 본문을 돌려준다. 429·5xx·연결 오류는 기다렸다가 다시 시도한다."""
     wait = 2.0
     for attempt in range(1, max_retries + 1):
         try:
@@ -31,7 +28,7 @@ def request_kma(path: str, params: dict, max_retries: int = 4, timeout: float = 
                 f"{API_URL}/{path}", params={**params, "authKey": require_env("KMA_API_KEY")}, timeout=timeout
             )
         except requests.RequestException as e:
-            # requests 예외 메시지에는 키가 든 URL 전체가 들어 있으므로 종류만 남긴다 (NF2004)
+            # requests 예외 메시지에는 키가 든 URL 전체가 들어 있으므로 종류만 남긴다
             if attempt == max_retries:
                 raise RuntimeError(f"{path} 연결 실패: {type(e).__name__}") from None
             time.sleep(wait)
@@ -46,16 +43,12 @@ def request_kma(path: str, params: dict, max_retries: int = 4, timeout: float = 
             time.sleep(float(response.headers.get("Retry-After") or wait))
             wait *= 2
             continue
-        # 키가 URL에 들어 있으므로 응답 본문만 보여 준다.
         raise RuntimeError(f"{path} 호출 실패 ({response.status_code}): {response.text[:200]}")
     raise RuntimeError(f"{path} 호출이 계속 실패했습니다. 잠시 뒤 다시 실행해 주세요.")
 
 
 def cached_request(name: str, path: str, params: dict, keep: bool = True) -> tuple[str, str]:
-    """원문과 수집일(YYYY-MM-DD)을 돌려준다. 한 번 받은 원문은 data/raw/{name}에서 읽는다. (NF2002)
-
-    keep=False(아직 끝나지 않은 올해 자료)는 저장하지 않는다. 저장하면 다음 달에도 그 시점 자료만 남는다.
-    """
+    """원문과 수집일(YYYY-MM-DD)을 돌려준다. 한 번 받은 원문은 data/raw/{name}에서 읽고, keep=False(끝나지 않은 올해 자료)는 저장하지 않는다."""
     cache = RAW_DIR / name
     if cache.exists():
         return cache.read_text(encoding="utf-8"), date.fromtimestamp(cache.stat().st_mtime).isoformat()
@@ -68,7 +61,6 @@ def cached_request(name: str, path: str, params: dict, keep: bool = True) -> tup
 
 
 def fetch_daily_year(year: int) -> str:
-    """전국 ASOS 지점의 1년치 일자료 원문."""
     return cached_request(f"sfcdd_{year}.txt", "kma_sfcdd3.php",
                           {"tm1": f"{year}0101", "tm2": f"{year}1231", "stn": 0, "help": 0},
                           keep=year < date.today().year)[0]
@@ -113,10 +105,7 @@ def parse_forecasts(text: str) -> list[dict]:
 
 
 def today_summary(body: str, day: str = "오늘") -> str:
-    """개황에서 '종합'과 '오늘' 문단만 남긴다. 내일·모레 문장이 섞이면 다른 날과 비슷하다고 잘못 잡힌다.
-
-    day="내일"이면 전날 개황에서 오늘에 해당하는 '내일' 문단만 '(오늘)'로 바꿔 남긴다(종합은 전날 기준이라 뺀다).
-    """
+    """개황에서 '종합'과 '오늘' 문단만 남긴다. day="내일"이면 전날 개황의 '내일' 문단을 '(오늘)'로 바꿔 남긴다."""
     kept, keep = [], False
     for line in body.splitlines():
         s = line.strip()
@@ -126,14 +115,11 @@ def today_summary(body: str, day: str = "오늘") -> str:
             kept.append(s)
     text = " ".join(kept)
     text = re.sub(rf"\({day}[^)]*\)", "(오늘)", text)
-    return re.sub(r"\d{1,2}일", "", text)  # 날짜 숫자는 유사도에 잡음만 된다
+    return re.sub(r"\d{1,2}일", "", text)
 
 
 def fetch_latest_forecast(office: str, now: datetime) -> dict | None:
-    """관할 지방청의 가장 최근 개황. 05시 이전이거나 오늘 05시분이 아직 없으면 전날 17시분을 쓴다.
-
-    전날 개황이면 그 개황의 '내일' 문단이 오늘이므로 그 문단을 오늘 문단으로 쓴다.
-    """
+    """관할 지방청의 가장 최근 개황. 05시 이전이거나 오늘 05시분이 아직 없으면 전날 17시분의 '내일' 문단을 오늘 문단으로 쓴다."""
     def latest(tmfc1: str, tmfc2: str) -> dict | None:
         docs = parse_forecasts(request_kma("fct_afs_ds.php", {"stn": office, "tmfc1": tmfc1, "tmfc2": tmfc2,
                                                               "disp": 0, "help": 0}, **LIVE))
@@ -149,7 +135,7 @@ def fetch_latest_forecast(office: str, now: datetime) -> dict | None:
 
 
 def live_forecast_doc(f: dict, office_name: str) -> tuple[str, str, dict]:
-    """오늘 개황을 live_forecasts 컬렉션에 넣을 (ID, 오늘 문단, 메타데이터). 항목 자체 문서는 항상 색인한다 (F2004)."""
+    """오늘 개황을 live_forecasts 컬렉션에 넣을 (ID, 오늘 문단, 메타데이터)."""
     t = f["tmfc"]
     doc_id = f"live:{f['office']}:{t}"
     return doc_id, f["summary"], {
@@ -159,10 +145,7 @@ def live_forecast_doc(f: dict, office_name: str) -> tuple[str, str, dict]:
 
 
 def fetch_today_obs(stn: str, today: date) -> dict | None:
-    """오늘 일자료(하루가 끝나기 전이라 결측이 많다). 이 엔드포인트는 쉼표로 구분된다.
-
-    지난날의 일강수량 -9.0은 '비 없음'이지만, 오늘은 '아직 집계 안 됨'일 수 있어 자료 없음(None)으로 둔다.
-    """
+    """오늘 일자료. 하루가 끝나기 전의 일강수량 -9.0은 '아직 집계 안 됨'과 구분되지 않아 None으로 둔다."""
     text = request_kma("kma_sfcdd.php", {"tm": today.strftime("%Y%m%d"), "stn": stn, "help": 0}, **LIVE)
     lines = [line.replace(",", " ") for line in text.splitlines()]
     rows = parse_daily("\n".join(lines))
@@ -193,7 +176,6 @@ def parse_daily(text: str) -> list[dict]:
 
 
 if __name__ == "__main__":
-    # 자체 점검: 영문명에 공백이 있는 행(정선군, 실제 응답)은 열이 밀리고, 산지 지점(대관령)은 주소 앞에 (산지)가 붙는다
     sample = (
         "  217  128.67312000   37.38071000 32300       312.00    312.00      1.50     10.00      0.50 105 정선군"
         "               Jeongseon Gun        11D10502 5177025024 ---- 강원특별자치도 정선군 정선읍 애산리\n"
@@ -213,7 +195,6 @@ if __name__ == "__main__":
     assert [(d["office"], d["tmfc"]) for d in f] == [("156", "202610230500")]
     summary = today_summary(f[0]["body"])
     assert summary == "□ (종합) 오늘 오후부터 비 ○ (오늘) 구름많음, 밤부터 비 곳에 따라 천둥.번개", summary
-    # 실제 응답: 2018-01-12 대관령. 영하 기온은 살리고, 결측 표시(-99.0, 습도·풍속 -9.0)만 None
     cold = ("20180112 100  5.0  4298  27  9.2 1455  27 12.8 1404 -15.6 -10.5 1347 -20.9  610 -23.9  -9.8 -23.7  51.6"
             "  31.0 1310   0.9   1.3   0.9 -9.00  931.1 1030.5 1033.1  843 1027.2 1347 -9.0  9.2  9.8 -9.0 11.94  2.00"
             " 1200   -9.0   -9.0 -9.00   -9.0   -9   -9.0   -9   -9.0   -9   -9.0   -9   -9.0   -9 -99.0 -99.0 -99.0")

@@ -53,7 +53,7 @@ def main() -> None:
     for term, body, page in split_glossary_runs(read_glossary_runs(pdf)):
         key = slug(term)
         seen[key] = seen.get(key, 0) + 1
-        key = key if seen[key] == 1 else f"{key}-{seen[key]}"  # 같은 이름의 용어가 또 나오면 구분
+        key = key if seen[key] == 1 else f"{key}-{seen[key]}"
         add("ipcc", key, term, body, {"title": f"IPCC AR6 WG1 Glossary · {term}", "url": IPCC_URL,
                                       "page": page, "collected_at": collected})
     ipcc_count = len(set(m["doc_id"] for m in metas))
@@ -68,6 +68,10 @@ def main() -> None:
 
     store = get_store("climate_docs")
     added = upsert_changed(store, ids, texts, metas)
+    stale = sorted(set(store.get(where={"stn": "common"}, include=[])["ids"]) - set(ids))
+    if stale:
+        store.delete(ids=stale)
+        print(f"  더는 쓰지 않는 청크 {len(stale)}건 삭제")
     print(f"IPCC 용어 {ipcc_count}개, 기상청 용어 {len(set(m['doc_id'] for m in metas)) - ipcc_count}개 "
           f"→ 청크 {len(ids)}건 (이번에 추가·갱신 {added})")
 
