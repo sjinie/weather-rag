@@ -105,7 +105,7 @@ streamlit run app.py
 
 ```bash
 cd code
-python -m unittest discover -s tests                      # 단위·화면 테스트 80개 (네트워크·LLM 없이)
+python -m unittest discover -s tests                      # 단위·화면 테스트 84개 (네트워크·LLM 없이)
 python -m scripts.eval_rag retrieval                      # 검색 단독 평가 (LLM 호출 없음)
 python -m scripts.eval_rag e2e --label after --fresh      # 골든 질문 40개 → data/eval/runs/after.json
 python -m scripts.eval_rag report baseline after          # 저장된 실행 비교
