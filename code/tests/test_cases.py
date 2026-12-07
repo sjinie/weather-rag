@@ -5,7 +5,7 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 
 from domain.cases import Case, case_candidates, select_cases
 from domain.weather_db import connect, save_baselines, save_obs
-from rag.cache import connect_cache, get_selection
+from rag.cache import connect_cache
 from rag.store import get_store
 from tests.fakes import FakeLLM
 
@@ -71,7 +71,13 @@ class SelectCasesTest(unittest.TestCase):
     def test_select_parse_failure_not_cached(self):
         llm = FakeLLM(["모르겠다", "그래도 모르겠다"])
         self.assertEqual(select_cases(llm, self.cache, "156", "t", "오늘 개황", self.candidates, max_n=5), [])
-        self.assertIsNone(get_selection(self.cache, "156", "t"))
+        self.assertEqual(self.cache.execute("SELECT COUNT(*) FROM selection").fetchone()[0], 0)
+
+    def test_same_bulletin_with_another_today_paragraph_selects_again(self):
+        llm = FakeLLM(['{"selected": [2]}', '{"selected": [3]}'])
+        select_cases(llm, self.cache, "156", "202610231700", "23일 문단", self.candidates, max_n=5)
+        again = select_cases(llm, self.cache, "156", "202610231700", "24일 문단", self.candidates, max_n=5)
+        self.assertEqual([c.doc_id for c in again], ["fcst:156:20241103"])
 
 
 if __name__ == "__main__":

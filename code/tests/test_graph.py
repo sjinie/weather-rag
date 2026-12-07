@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from datetime import timedelta
 from unittest.mock import patch
 
 from rag.evidence import Evidence, cited, merge
@@ -93,6 +94,17 @@ class GraphTest(unittest.TestCase):
             build_graph(deps).invoke(state)
             build_graph(deps).invoke(state)
         self.assertEqual(sorted(calls), ["개황", "관측"])
+
+    def test_forecast_is_not_reused_after_midnight(self):
+        llm = FakeLLM([NO_PLAN, "답", NO_PLAN, "답"])
+        deps = make_deps(self.tmp.name, llm)
+        before = NOW.replace(hour=23, minute=59)
+        with patch("rag.graph.fetch_latest_forecast", lambda office, now: {**TODAY, "summary": f"{now:%d}일 문단"}):
+            for now in (before, before + timedelta(minutes=2)):
+                build_graph(deps).invoke(
+                    {"stn": "108", "question": "오늘 어때?", "history": [], "now": now, "force_cases": False,
+                     "place_resolved": False, "evidence": [], "steps": [], "answer": "", "candidates": []})
+        self.assertIn("24일 문단", llm.calls[2][-1]["content"])
 
     def test_plan_failure_still_answers(self):
         out = self.run_graph(FakeLLM(["모름", "여전히 모름", "기본 근거로 답함"]))

@@ -39,8 +39,9 @@ def case_candidates(store, conn_db, stn: str, office: str, summary: str, n: int,
 
 
 def select_cases(llm, cache_conn, stn: str, tmfc: str, summary: str, candidates: list[Case], max_n: int) -> list[Case]:
-    """프롬프트2로 오늘 개황과 현상·시간대가 맞는 사례만 고른다. 같은 지점·같은 개황은 캐시를 쓴다."""
-    cached = get_selection(cache_conn, stn, tmfc)
+    """프롬프트2로 오늘 개황과 현상·시간대가 맞는 사례만 고른다. 같은 지점·같은 오늘 문단은 캐시를 쓴다."""
+    key = f"{tmfc}\n{summary}"  # 전날 17시 발표분은 자정을 넘기면 '내일' 문단이 오늘 문단이 된다
+    cached = get_selection(cache_conn, stn, key)
     if cached is not None:
         by_id = {c.doc_id: c for c in candidates}
         return [by_id[i] for i in cached if i in by_id]
@@ -52,5 +53,5 @@ def select_cases(llm, cache_conn, stn: str, tmfc: str, summary: str, candidates:
     if picked is None:
         return []
     chosen = [candidates[i - 1] for i in picked[:max_n]]
-    put_selection(cache_conn, stn, tmfc, [c.doc_id for c in chosen])
+    put_selection(cache_conn, stn, key, [c.doc_id for c in chosen])
     return chosen

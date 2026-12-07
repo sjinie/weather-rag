@@ -94,7 +94,7 @@ def build_graph(deps: Deps):
         pool.shutdown(wait=False)
 
         try:
-            forecast = live(deps, ("forecast", office), lambda: fetch_latest_forecast(office, now))
+            forecast = live(deps, ("forecast", office, now.date()), lambda: fetch_latest_forecast(office, now))
         except RuntimeError:
             forecast = None
         today = []
