@@ -1,3 +1,2 @@
-# streamlit run app.py를 code/에서 실행할 때 읽힌다.
 [client]
-showErrorDetails = false   # 놓친 예외도 화면에 트레이스백을 보이지 않는다 (NF2004)
+showErrorDetails = false

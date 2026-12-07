@@ -21,11 +21,7 @@ def read_glossary_runs(path) -> list[tuple[int, str, str]]:
 
 
 def split_glossary_runs(runs: list[tuple[int, str, str]]) -> list[tuple[str, str, int]]:
-    """(용어, 정의, 용어가 시작한 쪽). 첫 용어 앞의 글과 머리글·쪽 번호, 용어집 뒤의 참고문헌은 버린다.
-
-    정의 없이 "See X."뿐인 참조 항목(전체의 27%)도 뺀다. 검색 1순위를 차지하면 답할 내용 없이 자리만 쓴다
-    ("typhoon" → "Typhoon: See Tropical cyclone."). 가리키는 항목의 본문에 그 이름이 나오므로 빼도 찾아진다.
-    """
+    """(용어, 정의, 용어가 시작한 쪽). 머리글·쪽 번호, 첫 용어 앞의 글, 용어집 뒤의 참고문헌, 정의 없이 "See X."뿐인 참조 항목은 버린다."""
     entries, term, parts, page, last_kind = [], "", [], 0, ""
 
     def close():
@@ -39,7 +35,7 @@ def split_glossary_runs(runs: list[tuple[int, str, str]]) -> list[tuple[str, str
         if not text.strip() or kind == "header" or (kind == "term" and " ".join(text.split()) in GLOSSARY_HEADERS):
             continue
         if kind == "term" and last_kind == "term":
-            term = f"{term} {text.strip()}"  # 한 용어가 글자 조각 여러 개로 나뉜 경우
+            term = f"{term} {text.strip()}"
         elif kind == "term":
             close()
             term, parts, page = text.strip(), [], no
@@ -93,10 +89,9 @@ class _Tables(HTMLParser):
 
 
 def split_kma_terms(html: str) -> list[tuple[str, str]]:
-    """표의 첫 칸을 용어로, 나머지 칸을 '(표 설명) 머리글: 내용 / …'으로 묶는다. 내용이 '-'뿐인 칸은 뺀다.
+    """표의 첫 칸을 용어로, 나머지 칸을 '(표 설명) 머리글: 내용 / …'으로 묶는다.
 
-    특보 등급 칸은 '폭염주의보: …'처럼 용어와 붙여 쓴다. '폭염: 주의보: …'로 두면 "폭염주의보 기준"이라는 검색어에
-    '주의보'·'기준'이 똑같이 든 다른 특보(폭풍해일)가 1순위로 나온다. 표 설명은 그 행이 무엇의 표인지 알려 준다.
+    내용이 '-'뿐인 칸은 빼고, 특보 등급 칸은 '폭염주의보: …'처럼 용어와 붙여 쓴다.
     """
     parser = _Tables()
     parser.feed(html)

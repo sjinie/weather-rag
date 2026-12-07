@@ -1,6 +1,6 @@
-"""화면이 부르는 유일한 진입점. Streamlit과 나중의 FastAPI가 같은 함수를 쓴다.
+"""화면이 부르는 유일한 진입점.
 
-    svc = service.create()           # 실제 LLM·스토어·DB 연결 (Streamlit은 @st.cache_resource로 한 번만)
+    svc = service.create()
     svc.ask("108", "오늘 서울 어때?", history)
 """
 import os
@@ -37,12 +37,12 @@ def now() -> datetime:
 @dataclass
 class Answer:
     text: str
-    cited: list[tuple[int, Evidence]]   # 답변이 실제로 인용한 근거만 (F2008)
+    cited: list[tuple[int, Evidence]]
     steps: list[str]
-    has_cases: bool                     # 유사 사례가 문맥에 들어갔으면 "예보가 아님" 안내를 붙인다
-    candidates: list[str] = field(default_factory=list)  # 비어 있지 않으면 답 대신 "어느 지점으로?"를 묻는다
-    evidence: list[Evidence] = field(default_factory=list)  # 문맥에 넣은 근거 전체 (평가용. 화면은 cited만 쓴다)
-    plan: object = None                                     # 프롬프트1의 판단 (평가용)
+    has_cases: bool
+    candidates: list[str] = field(default_factory=list)
+    evidence: list[Evidence] = field(default_factory=list)
+    plan: object = None
 
 
 def collection_counts() -> dict[str, int]:
@@ -58,8 +58,7 @@ def collection_counts() -> dict[str, int]:
 
 
 def check_ready() -> list[str]:
-    """실행 전에 막히는 문제와 해결 방법. 키 값은 넣지 않는다. (F2012, NF2004)"""
-    # WIKI_CONTACT는 외부 출처 User-Agent의 연락처 (NF2006). 없으면 위키백과가 분당 10회로 제한한다
+    """실행 전에 막히는 문제와 해결 방법. 키 값은 넣지 않는다."""
     problems = [f"{key}가 설정되지 않았습니다. 프로젝트 루트의 .env에 {key}를 넣어 주세요."
                 for key in ("GMS_KEY", "KMA_API_KEY", "WIKI_CONTACT") if not os.environ.get(key, "").strip()]
     if not DB_PATH.exists():
@@ -76,7 +75,6 @@ class Service:
 
     def ask(self, stn: str, question: str, history: list[dict], on_step=lambda s: None,
             force_cases: bool = False, place_resolved: bool = False) -> Answer:
-        """RAG 채팅: retrieve → generate."""
         graph = build_graph(replace(self.deps, on_step=on_step))
         # 이전 답의 [근거 N]은 그때의 번호라, 남겨 두면 이번 답이 옛 번호를 베껴 다른 문서를 가리킬 수 있다
         history = [{**m, "content": CITATION.sub("", m["content"])} for m in history]
@@ -87,11 +85,11 @@ class Service:
                       any(e.kind == "유사 사례" for e in out["evidence"]), out["candidates"], out["evidence"], out["plan"])
 
     def plain_chat(self, history: list[dict]) -> str:
-        """단순 채팅: 전문가 역할과 대화 기록만. 근거·지점·날짜 정보 없음 (F2015 비교용)."""
+        """단순 채팅: 전문가 역할과 대화 기록만. 근거·지점·날짜 정보 없음."""
         return self.deps.llm.invoke([{"role": "system", "content": PLAIN_SYSTEM}, *history]).content
 
     def today_report(self, stn: str, on_step=lambda s: None) -> tuple[list[dict], Answer]:
-        """오늘 날씨 리포트(F2010): 기준값 비교표 + 유사 사례를 꼭 넣은 해설."""
+        """오늘 날씨 리포트: 기준값 비교표 + 유사 사례를 꼭 넣은 해설."""
         today = now()
         try:
             obs = fetch_today_obs(stn, today.date()) or {}
@@ -107,7 +105,7 @@ class Service:
         return rows, self.ask(stn, REPORT_QUESTION, [], on_step, force_cases=True)
 
     def explore(self, condition: str) -> list[str]:
-        """조건 기반 지점 탐색(F2011): 지점 프로필 유사도 상위 15개 → 프롬프트2가 조건에 맞는 지점만 고른다."""
+        """조건 기반 지점 탐색: 지점 프로필 유사도 상위 15개 → 프롬프트2가 조건에 맞는 지점만 고른다."""
         return select_stations(self.deps.llm, self.deps.station_meta, condition, EXPLORE_K)
 
     def resolve_location(self, text: str) -> list[str]:

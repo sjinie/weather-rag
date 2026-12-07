@@ -16,7 +16,7 @@ APP = str(Path(__file__).resolve().parents[1] / "app.py")
 
 class AppTestCase(unittest.TestCase):
     def setUp(self):
-        st.cache_resource.clear()  # 앞 테스트의 Service가 남지 않게
+        st.cache_resource.clear()
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.patches = [patch("rag.graph.fetch_latest_forecast", lambda office, now: TODAY),
                         patch("rag.graph.fetch_today_obs", lambda stn, today: OBS),
@@ -62,17 +62,16 @@ class AppTestCase(unittest.TestCase):
     def test_rag_location_switches_station_after_confirm(self):
         at = self.start(FakeLLM([NO_PLAN, "강릉은 맑습니다 [근거 2]"]))
         at.chat_input(key="rag_in").set_value("강릉 날씨 어때?").run()
-        self.assertEqual(at.session_state.stn, "108")  # 다른 지점으로는 묻고 나서 바꾼다
+        self.assertEqual(at.session_state.stn, "108")
         self.assertNotIn("강릉은 맑습니다", self.chat_markdown(at))
         at.button(key="cand_105").click().run()
         self.assertEqual(at.session_state.stn, "105")
         self.assertEqual(at.selectbox(key="stn").value, "105")
         self.assertIn("강릉은 맑습니다", self.chat_markdown(at))
         self.assertEqual(at.session_state.histories["105"]["rag"][-1]["cited"][0][1], "오늘 개황")
-        self.assertEqual(at.session_state.histories.get("108", {"rag": []})["rag"], [])  # 서울 대화와 섞이지 않는다
+        self.assertEqual(at.session_state.histories.get("108", {"rag": []})["rag"], [])
 
     def test_keep_current_station_answers_held_question(self):
-        # "양산 챙겨야 할까?"(양산=우산)처럼 지명으로 잘못 잡혀도 현재 지점에서 답할 수 있다
         at = self.start(FakeLLM([NO_PLAN, "서울 기준 답 [근거 1]"]))
         at.chat_input(key="rag_in").set_value("강릉 날씨 어때?").run()
         at.button(key="keep_current").click().run()
@@ -83,29 +82,28 @@ class AppTestCase(unittest.TestCase):
     def test_new_question_clears_pending_choice(self):
         at = self.start(FakeLLM([NO_PLAN, "새 질문 답 [근거 1]"]))
         at.chat_input(key="rag_in").set_value("고창 날씨").run()
-        at.chat_input(key="rag_in").set_value("오늘 비 와?").run()  # 지명 없는 새 질문
+        at.chat_input(key="rag_in").set_value("오늘 비 와?").run()
         self.assertEqual(at.session_state.candidates, [])
         self.assertIsNone(at.session_state.held_question)
         self.assertIn("새 질문 답", self.chat_markdown(at))
 
     def test_place_description_shows_choice(self):
-        # 지명 없이 "산이 많은 곳"처럼 말해도 사이드바 조건 탐색처럼 지점 후보를 띄운다
         llm = FakeLLM([PLACE_PLAN, '{"selected": [1, 2]}', PLACE_PLAN, "그 지점의 여름 답 [근거 1]"])
         at = self.start(llm)
         at.chat_input(key="rag_in").set_value("겨울에 아주 춥고 산이 많은 곳은 여름에 어때?").run()
         candidates = at.session_state.candidates
         self.assertEqual(len(candidates), 2)
-        self.assertEqual(at.session_state.histories["108"]["rag"], [])  # 고르기 전에는 대화에 남기지 않는다
+        self.assertEqual(at.session_state.histories["108"]["rag"], [])
         target = next(c for c in candidates if c != "108")
         at.button(key=f"cand_{target}").click().run()
         self.assertEqual(at.session_state.stn, target)
-        self.assertIn("그 지점의 여름 답", self.chat_markdown(at))  # 고른 뒤에는 다시 묻지 않고 답한다
+        self.assertIn("그 지점의 여름 답", self.chat_markdown(at))
 
     def test_ambiguous_location_waits_for_choice(self):
         at = self.start(FakeLLM([NO_PLAN, "고창 답 [근거 1]"]))
         at.chat_input(key="rag_in").set_value("고창 날씨").run()
         self.assertEqual(sorted(b.key for b in at.button if b.key and b.key.startswith("cand_")), ["cand_172", "cand_251"])
-        self.assertNotIn("고창 답", self.chat_markdown(at))  # 고르기 전에는 답하지 않는다
+        self.assertNotIn("고창 답", self.chat_markdown(at))
         at.button(key="cand_251").click().run()
         self.assertEqual(at.session_state.stn, "251")
         self.assertIn("고창 답", self.chat_markdown(at))

@@ -1,4 +1,4 @@
-"""한국어 위키백과. references/streamlit_lab/step8_wiki_api.py의 검색·본문 호출과 같은 파라미터."""
+"""한국어 위키백과."""
 import html
 import re
 

@@ -28,7 +28,6 @@ from rag.retriever import search_docs
 EVAL_DIR = DATA_DIR / "eval"
 ABSTAIN = "확인되지 않"
 ITEM_KINDS = ("지점 정보", "오늘 개황", "유사 사례")  # 항상 넣는 근거. 나머지가 검색해서 넣은 외부 문서
-# rag.graph 안에서 단계별로 걸린 시간을 재려고 감싸는 이름들
 STAGES = {"fetch_today_obs": "관측", "fetch_latest_forecast": "개황", "ask_json": "프롬프트1",
           "case_candidates": "유사 사례", "select_cases": "유사 사례", "collect": "수집", "search_docs": "검색"}
 JUDGE_SYSTEM = """너는 RAG 답변 검수자다. [근거]와 [답변]을 비교한다.
@@ -46,7 +45,6 @@ def matches(expect, titles: list[str]) -> bool:
     return any(e in t for e in ([expect] if isinstance(expect, str) else expect) for t in titles)
 
 
-# ── 검색 단독 ────────────────────────────────────────────────────────────────────────
 def run_retrieval() -> None:
     """검색어 하나 → 기대한 용어가 몇 번째에 나오는가. 지점 '-'로 물어 공통(고정) 문서만 본다."""
     from rag.store import get_store
@@ -68,7 +66,6 @@ def run_retrieval() -> None:
             print(f"| {search_type} | {source} | {len(rs)} | {hit(1):.0%} | {hit(4):.0%} | {hit(8):.0%} | {mrr:.2f} |")
 
 
-# ── 질문 → 답 전체 ───────────────────────────────────────────────────────────────────
 def timed(fn, bucket: dict, name: str):
     def wrapper(*args, **kwargs):
         start = time.perf_counter()
@@ -91,9 +88,9 @@ def ask_timed(svc, g: dict) -> tuple[service.Answer, float, dict]:
             stack.enter_context(patch.object(graph, attr, timed(getattr(graph, attr), stages, name)))
         stack.enter_context(patch.object(graph, "evidence_block", mark_generate))
         start = time.perf_counter()
-        answer = svc.ask(g["stn"], g["q"], [], place_resolved=True)  # 지점 후보 되묻기는 평가 대상이 아니다
+        answer = svc.ask(g["stn"], g["q"], [], place_resolved=True)
         end = time.perf_counter()
-    stages["생성"] = end - generate_at[-1]  # 관측은 다른 단계와 겹쳐 받으므로 단계 합이 전체보다 클 수 있다
+    stages["생성"] = end - generate_at[-1]
     return answer, end - start, {k: round(v, 2) for k, v in stages.items()}
 
 
@@ -119,7 +116,7 @@ def run_e2e(label: str, fresh: bool, only: str | None) -> None:
         if only and not g["id"].startswith(tuple(only.split(","))):
             continue
         first, t1, stages = ask_timed(svc, g)
-        second, t2, stages2 = ask_timed(svc, g)   # 같은 질문을 바로 다시: 캐시가 걸리는가
+        second, t2, stages2 = ask_timed(svc, g)
         judge = ask_json(svc.deps.llm, [
             {"role": "system", "content": JUDGE_SYSTEM},
             {"role": "user", "content": f"[근거]\n{evidence_block(first.evidence)}\n\n[답변]\n{first.text}"}], parse_judge)

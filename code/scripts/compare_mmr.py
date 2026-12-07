@@ -1,4 +1,4 @@
-"""유사도 검색과 MMR 검색의 근거 차이 (F2014).
+"""유사도 검색과 MMR 검색의 근거 차이.
 
     cd code
     python -m scripts.compare_mmr

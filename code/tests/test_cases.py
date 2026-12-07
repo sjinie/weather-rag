@@ -25,7 +25,7 @@ class CasesTest(unittest.TestCase):
         self.store.add_texts(list(texts.values()), ids=[f"fcst:{o}:{d}" for o, d in texts],
                              metadatas=[{"office": o, "date": d, "title": f"{o} 개황 {d}", "url": "u"} for o, d in texts])
         self.db = connect(":memory:")
-        save_obs(self.db, [{"stn": "156", "date": d, **OBS} for d in ("20241102", "20241103")])  # 11월 1일 관측은 없음
+        save_obs(self.db, [{"stn": "156", "date": d, **OBS} for d in ("20241102", "20241103")])
         save_baselines(self.db, {"156": {(11, d): v for (_, d), v in BASE.items() if d <= 30}})
         self.cache = connect_cache(":memory:")
 
@@ -33,12 +33,10 @@ class CasesTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_candidates_same_office_only(self):
-        # 질문 문장이 109 개황과 똑같아도(필터가 없으면 1순위) 156 지방청 개황만 나와야 한다
         found = case_candidates(self.store, self.db, "156", "156", "수도권 아침까지 비", n=3)
         self.assertEqual(sorted(c.doc_id for c in found), ["fcst:156:20241102", "fcst:156:20241103"])
 
     def test_candidates_skip_missing_obs(self):
-        # 질문 문장과 똑같은 11월 1일 개황이 1순위지만 그날 관측이 없어 빠지고 나머지 두 날로 채운다
         found = case_candidates(self.store, self.db, "156", "156", "광주 아침까지 비", n=2)
         self.assertEqual(sorted(c.date for c in found), ["20241102", "20241103"])
         self.assertIn("최근 10년 기준값보다", found[0].sentence)
@@ -63,7 +61,7 @@ class SelectCasesTest(unittest.TestCase):
         again = select_cases(llm, self.cache, "156", "202610231100", "오늘 개황", self.candidates, max_n=5)
         self.assertEqual([c.doc_id for c in first], ["fcst:156:20241102"])
         self.assertEqual(again, first)
-        self.assertEqual(len(llm.calls), 1)  # 두 번째는 LLM을 부르지 않는다
+        self.assertEqual(len(llm.calls), 1)
 
     def test_select_respects_max(self):
         llm = FakeLLM(['{"selected": [3, 1, 2]}'])

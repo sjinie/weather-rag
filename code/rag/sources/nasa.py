@@ -4,7 +4,7 @@ from rag.html_text import html_to_text
 from rag.sources import Candidate, Doc
 
 SEARCH_URL = "https://science.nasa.gov/wp-json/wp/v2/search"
-_self_href: dict[str, str] = {}  # doc_id → 본문 API 주소 (검색 결과에만 있다)
+_self_href: dict[str, str] = {}
 
 
 def search(query: str, limit: int = 5) -> list[Candidate]:

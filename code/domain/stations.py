@@ -14,7 +14,7 @@ OFFICES = {"109": "수도권기상청", "105": "강원지방기상청", "131": "
            "184": "제주지방기상청"}
 FCT_PREFIX_OFFICE = [("11A", "109"), ("11B", "109"), ("11C1", "131"), ("11C2", "133"), ("11D", "105"),
                      ("11E", "143"), ("11F1", "146"), ("11F2", "156"), ("11G", "184"), ("11H1", "143"), ("11H2", "159"),
-                     ("21F1", "146"), ("21F2", "156")]  # 21F = 전북·전남 서해안 구역
+                     ("21F1", "146"), ("21F2", "156")]
 
 
 def office_for(fct_id: str) -> str:
@@ -98,7 +98,7 @@ def format_values(entry: dict, rain_label: str = "강수량") -> str:
 
 
 def climate_traits(rows: list[dict], info: dict) -> list[str]:
-    """지점 하나의 관측 행 → 기후 성격 문장. 숫자만으로는 '산이 많은 곳' 같은 조건 검색에 걸리지 않는다.
+    """지점 하나의 관측 행 → 기후 성격 문장.
 
     연평균 일수 = 해당 일수 / 자료가 있는 연도 수. 기준: 폭염 최고 33℃↑, 열대야 최저 25℃↑, 한파 최저 -12℃↓.
     """
@@ -108,7 +108,6 @@ def climate_traits(rows: list[dict], info: dict) -> list[str]:
     cold = sum(r["ta_min"] is not None and r["ta_min"] <= -12 for r in rows) / years
     rain = sum(r["rn_day"] or 0 for r in rows) / years
 
-    # 꼬리표만 두면 "겨울에 아주 춥고 산이 많은 곳" 같은 질문과 임베딩이 멀어서 자연어 문장을 함께 붙인다
     height = info["height"]
     traits = ["평지: 해발이 낮은 평지에 있다" if height < 100 else "구릉: 낮은 산과 언덕이 있는 구릉 지대에 있다"
               if height < 400 else "고지대: 산이 많은 산간 고지대에 있다"]
@@ -136,7 +135,7 @@ def classify(value: float | None, mean: float | None, sd: float | None) -> str:
 
 
 def anomaly_sentence(obs: dict, base: dict) -> str:
-    """6개 항목의 관측을 기준값과 비교한 문장. 숫자 계산은 여기서 끝내고 LLM에는 결과만 넘긴다."""
+    """6개 항목의 관측을 기준값과 비교한 문장."""
     parts = []
     for v in VARIABLES:
         label, unit = LABELS[v]
@@ -160,7 +159,7 @@ def match_stations(text: str, stations: dict) -> list[str]:
 
     긴 이름부터 찾고 찾은 자리를 지워서, '북강릉' 안의 '강릉'이 따로 잡히지 않게 한다.
     """
-    names: dict[str, set[str]] = {}  # 이름 → 지점들 ('고창'은 고창·고창군 두 지점)
+    names: dict[str, set[str]] = {}
     for stn, info in stations.items():
         name = info["name"]
         names.setdefault(name, set()).add(stn)
@@ -197,7 +196,7 @@ def _mentions(word: str, text: str) -> list[int]:
 
 
 def station_text(stn: str, info: dict, months: dict, period: str, traits: list[str]) -> str:
-    """항목 1건 = 지점 하나의 색인 텍스트. 위치·고도·기후 성격을 넣어야 조건 검색에 걸린다. (F2001, F2011)"""
+    """지점 하나의 색인 텍스트(위치·고도·기후 성격)."""
     terrain = "산지 관측소" if info["mountain"] else "관측소"
     lines = [f"{info['name']}({stn}) {terrain} · {info['address']} · 해발 {info['height']:.0f}m",
              f"기후 특징: {'. '.join(traits)}.",
@@ -207,7 +206,6 @@ def station_text(stn: str, info: dict, months: dict, period: str, traits: list[s
 
 
 if __name__ == "__main__":
-    # 자체 점검: 창이 연말을 넘어 이어지는지, 결측을 빼고 평균하는지
     assert day_index(1, 1) == 0 and day_index(12, 31) == 365 and len(all_days()) == DAYS
     rows = [
         {"date": "20161231", "stn": "1", "ta_avg": 10.0, "ta_max": 1, "ta_min": 1, "hm_avg": 1, "ws_avg": 1, "rn_day": 0.0},
@@ -215,8 +213,8 @@ if __name__ == "__main__":
     ]
     b = compute_baselines(rows, window=1)["1"]
     assert b[(1, 1)]["ta_avg"] == 15.0 and b[(1, 1)]["n"] == 2 and b[(1, 1)]["years"] == 2
-    assert b[(1, 1)]["hm_avg"] == 1.0  # 결측(None)은 빠진다
-    assert b[(1, 1)]["ta_avg_sd"] == 5.0  # 10과 20의 표준편차
+    assert b[(1, 1)]["hm_avg"] == 1.0
+    assert b[(1, 1)]["ta_avg_sd"] == 5.0
     assert office_for("11D10502") == "105" and office_for("11F20303") == "156" and office_for("11C20101") == "133"
     assert b[(6, 1)]["ta_avg"] is None and b[(6, 1)]["n"] == 0
     # 1월 중 값이 있는 날: 1/1 창(12/31 0mm, 1/1 4mm) = 2mm, 1/2 창(1/1 4mm) = 4mm → 평균 3mm × 31일

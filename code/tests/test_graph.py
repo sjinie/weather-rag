@@ -43,7 +43,7 @@ class GraphTest(unittest.TestCase):
         out = self.run_graph(FakeLLM([NO_PLAN, "맑습니다 [근거 2]"]))
         self.assertEqual([e.kind for e in out["evidence"]], ["지점 정보", "오늘 개황"])
         self.assertIn("최근 10년 기준값보다", out["evidence"][0].text)
-        self.assertIn("(내일) 오후부터 비", out["evidence"][1].text)  # 이어지는 질문을 위해 개황 전체를 넘긴다
+        self.assertIn("(내일) 오후부터 비", out["evidence"][1].text)
         self.assertEqual(out["answer"], "맑습니다 [근거 2]")
 
     def test_no_external_search_for_today_weather(self):
@@ -66,7 +66,7 @@ class GraphTest(unittest.TestCase):
         out = self.run_graph(llm, question="겨울에 아주 춥고 산이 많은 곳은 여름에 어때?")
         self.assertEqual(len(out["candidates"]), 2)
         self.assertEqual(out["answer"], "")
-        self.assertEqual(len(llm.calls), 2)  # 프롬프트1과 지점 선별만. 답변 LLM은 부르지 않는다
+        self.assertEqual(len(llm.calls), 2)
 
     def test_resolved_place_answers_normally(self):
         out = self.run_graph(FakeLLM([PLACE_PLAN, "대관령 여름 답"]), place_resolved=True)
@@ -92,7 +92,7 @@ class GraphTest(unittest.TestCase):
                 patch("rag.graph.fetch_today_obs", lambda stn, today: calls.append("관측") or OBS):
             build_graph(deps).invoke(state)
             build_graph(deps).invoke(state)
-        self.assertEqual(sorted(calls), ["개황", "관측"])  # 두 번째 질문은 기상청을 다시 부르지 않는다
+        self.assertEqual(sorted(calls), ["개황", "관측"])
 
     def test_plan_failure_still_answers(self):
         out = self.run_graph(FakeLLM(["모름", "여전히 모름", "기본 근거로 답함"]))

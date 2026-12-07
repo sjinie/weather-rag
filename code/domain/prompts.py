@@ -56,11 +56,11 @@ ANSWER_SYSTEM = """너는 한국 기상청 예보관 출신의 기상 전문가�
 class Plan:
     need_cases: bool
     queries: dict[str, list[str]]
-    place: str = ""   # 지역을 특징으로만 말한 질문의 그 묘사. 지점 후보를 띄우는 데 쓴다
+    place: str = ""
 
 
 def _json_object(text: str):
-    m = re.search(r"\{.*\}", text, re.S)  # 코드 펜스·앞뒤 설명을 걷어낸다
+    m = re.search(r"\{.*\}", text, re.S)
     if not m:
         return None
     try:
@@ -70,7 +70,6 @@ def _json_object(text: str):
 
 
 def plan_messages(station: str, today: str, forecast_summary: str, question: str, history: list[dict]) -> list[dict]:
-    """프롬프트1: 검색어 추출과 질문 종류 판단."""
     user = f"[지점] {station}\n[오늘] {today}\n[오늘 개황] {forecast_summary}\n[질문] {question}"
     return [{"role": "system", "content": PLAN_SYSTEM}, *history, {"role": "user", "content": user}]
 
@@ -95,7 +94,6 @@ def parse_plan(text: str) -> Plan | None:
 
 
 def select_messages(purpose: str, items: list[tuple[int, str, str]], query: str) -> list[dict]:
-    """프롬프트2: 후보 선별. 본문을 받기 전에 버릴 것을 정해 외부 호출을 줄인다."""
     listing = "\n".join(f"{n}. {title} — {summary}" for n, title, summary in items)
     user = (f"[{SELECT_QUERY_LABEL[purpose]}] {query}\n\n[후보]\n{listing}\n\n"
             '설명 없이 JSON 한 개만 출력한다: {"selected": [고른 번호들]}. 맞는 것이 없으면 빈 목록.')
@@ -114,7 +112,6 @@ def parse_selected(text: str, valid: set[int]) -> list[int] | None:
 
 
 def answer_messages(question: str, evidence_block: str, history: list[dict]) -> list[dict]:
-    """프롬프트3: 근거 기반 답변 생성."""
     user = f"[근거]\n{evidence_block}\n\n[질문] {question}"
     return [{"role": "system", "content": ANSWER_SYSTEM}, *history, {"role": "user", "content": user}]
 

@@ -60,7 +60,7 @@ class CollectTest(unittest.TestCase):
         wiki = FakeAdapter("wiki", {"wiki-1": "열대야는 밤에도 더운 현상이다."})
         self.run_collect({"wiki": wiki}, plan(wiki=["열대야"]), FakeLLM(['{"selected": [1]}']))
         self.run_collect({"wiki": wiki}, plan(wiki=["열대야"]), FakeLLM([]))
-        self.assertEqual(wiki.searches, 1)  # 두 번째는 검색도 LLM 호출도 하지 않는다
+        self.assertEqual(wiki.searches, 1)
 
     def test_collect_skips_query_differing_only_in_spacing_or_case(self):
         wiki = FakeAdapter("wiki", {"wiki-1": "온실 효과 설명"})
@@ -75,10 +75,10 @@ class CollectTest(unittest.TestCase):
                                   FakeLLM(['{"selected": [1]}']))
         self.assertEqual(titles, ["제목 wiki-1"])
         self.assertTrue(any("NASA" in s for s in self.steps))
-        self.assertFalse(any("science.nasa.gov" in s or "?" in s for s in self.steps))  # 주소는 화면에 내지 않는다
+        self.assertFalse(any("science.nasa.gov" in s or "?" in s for s in self.steps))
 
     def test_chunk_size_from_config(self):
-        long_text = "기상 현상 설명 문장입니다. " * 160  # 약 2,400자
+        long_text = "기상 현상 설명 문장입니다. " * 160
         counts = []
         for size, doc_id in ((1000, "wiki-1"), (500, "wiki-2")):
             wiki = FakeAdapter("wiki", {doc_id: long_text})
@@ -103,7 +103,6 @@ class SearchDocsTest(unittest.TestCase):
                 self.assertEqual(sorted(ids), ["108:wiki-1:0", "common:kma_terms:x:0"], search_type)
 
     def test_far_chunks_are_not_evidence(self):
-        """맞는 문서가 없으면 가장 가까운 청크라도 근거로 쓰지 않는다."""
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = get_store("climate_docs", DeterministicFakeEmbedding(size=64), tmp)
             store.add_texts(["온실 효과 설명"], ids=["108:wiki-1:0"],

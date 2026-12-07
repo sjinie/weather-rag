@@ -1,4 +1,4 @@
-"""근거: 종류·병합·번호 붙이기·인용 추출. (F2006~F2008)"""
+"""근거: 종류·병합·번호 붙이기·인용 추출."""
 import re
 from dataclasses import dataclass
 
@@ -7,13 +7,12 @@ KIND_GROUP = {"지점 정보": "항목", "오늘 개황": "항목", "유사 사�
               "IPCC 용어집": "외부 문서", "기상청 용어·기준": "외부 문서"}
 SOURCE_KIND = {"wiki": "위키백과", "nasa": "NASA", "noaa": "NOAA", "ipcc": "IPCC 용어집", "kma_terms": "기상청 용어·기준"}
 
-# 답변 본문의 [근거 3], [근거 3, 5] 표기 (references/streamlit_lab/step7_skeleton.py와 같은 규칙)
 CITE_PATTERN = re.compile(r"\[근거\s*([\d,\s]+)\]")
 
 
 @dataclass
 class Evidence:
-    kind: str    # KIND_GROUP의 키
+    kind: str
     doc_id: str
     title: str
     url: str

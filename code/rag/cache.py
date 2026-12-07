@@ -1,4 +1,4 @@
-"""질문 처리 중 생기는 캐시(data/cache.db). 같은 일을 두 번 하지 않는다. (NF2002)
+"""질문 처리 중 생기는 캐시(data/cache.db).
 
 - selection: (지점, 오늘 개황 발표시각)별로 프롬프트2가 고른 유사 사례 ID
 - queries  : (지점, 출처, 검색어)별로 이미 수집한 검색어
@@ -30,7 +30,7 @@ def put_selection(conn: sqlite3.Connection, stn: str, tmfc: str, doc_ids: list[s
 
 
 def _key(query: str) -> str:
-    return "".join(query.split()).lower()  # "온실 효과"와 "온실효과", "El Niño"와 "el niño"는 같은 검색어로 본다
+    return "".join(query.split()).lower()
 
 
 def seen_query(conn: sqlite3.Connection, stn: str, source: str, query: str) -> bool:

@@ -58,7 +58,7 @@ class NoaaTest(unittest.TestCase):
             hits = noaa.search("solar storms heat waves")
         self.assertEqual(hits[0].doc_id, "noaa-do-solar-storms-cause-heat-waves-earth")
         self.assertEqual(hits[0].title, "do solar storms cause heat waves earth")
-        self.assertEqual(len(hits), 1)  # 겹치는 단어가 없는 해수면 글은 빠진다
+        self.assertEqual(len(hits), 1)
 
 
 if __name__ == "__main__":

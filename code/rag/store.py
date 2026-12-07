@@ -21,13 +21,13 @@ def get_store(collection: str, embeddings=None, persist_dir: str | None = None) 
 
 
 def upsert_changed(store: Chroma, ids: list[str], texts: list[str], metadatas: list[dict]) -> int:
-    """없거나 내용이 바뀐 ID만 임베딩해 넣고, 메타데이터만 바뀐 ID는 임베딩 없이 고친다. (F2002)
+    """없거나 내용이 바뀐 ID만 임베딩해 넣고, 메타데이터만 바뀐 ID는 임베딩 없이 고친다.
 
     반환값은 추가·갱신한 건수. 같은 ID는 덮어쓰기만 된다.
     """
     batch = CONFIG["chroma"]["embed_batch"]
     existing = {}
-    for start in range(0, len(ids), batch):  # 넣으려는 ID만 읽는다. 컬렉션 전체를 읽으면 질문마다 색인 크기만큼 느려진다
+    for start in range(0, len(ids), batch):
         page = store.get(ids=ids[start:start + batch], include=["documents", "metadatas"])
         existing.update({i: (d, m) for i, d, m in zip(page["ids"], page["documents"], page["metadatas"])})
     meta_only = [i for i, doc_id in enumerate(ids)

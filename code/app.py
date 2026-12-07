@@ -3,8 +3,7 @@
     cd code
     streamlit run app.py
 
-화면은 service만 부른다. 지점을 다른 곳(채팅·조건 탐색 카드)에서 바꿀 때는 references/streamlit_lab/plus_widget_key.py처럼
-selectbox의 key("stn")를 콜백 안에서 고친다. 위젯을 그린 뒤 본문에서 고치면 오류가 나거나 선택이 한 번 무시된다.
+지점을 채팅·조건 탐색 카드에서 바꿀 때는 selectbox의 key("stn")를 콜백 안에서 고친다. 위젯을 그린 뒤 본문에서 고치면 오류가 나거나 선택이 한 번 무시된다.
 """
 import streamlit as st
 
@@ -31,7 +30,7 @@ def get_service() -> service.Service:
 try:
     svc = get_service()
 except Exception:
-    st.error("서비스를 시작하지 못했습니다. 키와 네트워크를 확인해 주세요.")  # 트레이스백은 보이지 않는다 (NF2004)
+    st.error("서비스를 시작하지 못했습니다. 키와 네트워크를 확인해 주세요.")
     st.stop()
 
 STATIONS = svc.deps.stations
@@ -75,9 +74,9 @@ def keep_current() -> None:
 
 
 def on_rag_submit() -> None:
-    """채팅에 다른 지점의 지명이 있으면 바꿀지 먼저 묻는다. '양산(우산)'처럼 잘못 잡힐 수 있어 조용히 바꾸지 않는다."""
+    """채팅에 다른 지점의 지명이 있으면 바꿀지 먼저 묻는다."""
     question = state.rag_in
-    state.candidates, state.held_question, state.place_resolved = [], None, False  # 새 질문이면 묻던 선택은 버린다
+    state.candidates, state.held_question, state.place_resolved = [], None, False
     found = svc.resolve_location(question)
     if found and found != [state.stn]:
         state.candidates, state.held_question = found, question
@@ -110,7 +109,6 @@ def plain_history(messages: list[dict]) -> list[dict]:
     return [{"role": m["role"], "content": m["content"]} for m in messages]
 
 
-# ── 사이드바: 지점 선택(F2009), 색인 건수, 조건 탐색(F2011), 오늘 날씨 리포트(F2010) ──────────
 with st.sidebar:
     st.header("지점 선택")
     st.selectbox("질문할 지점", list(STATIONS), key="stn", format_func=label)
@@ -145,7 +143,6 @@ with st.sidebar:
             except Exception:
                 status.update(label=ERROR, state="error")
 
-# ── 본문 ─────────────────────────────────────────────────────────────────────────────
 stn = state.stn
 st.title("🌦️ Weather RAG")
 st.caption(f"선택한 지점: **{label(stn)}** — 오늘 예보를 과거 유사 사례와 최근 10년 기준값에 비추어 설명합니다.")
@@ -188,7 +185,7 @@ with right:
             st.markdown(md(m["content"]))
             if m["role"] == "assistant":
                 render_sources(m)
-    if state.candidates:  # 대화창 안에 띄워야 왼쪽 대화창과 높이가 어긋나지 않는다
+    if state.candidates:
         with box.chat_message("assistant"):
             st.markdown(f"질문 \"{state.held_question}\"에 다른 지점의 지명이 있습니다. 어느 지점으로 답할까요?")
             for c in state.candidates:
@@ -209,7 +206,7 @@ with right:
                     answer = None
                     status.update(label=ERROR, state="error")
             state.place_resolved = False
-            if answer and answer.candidates:  # "산이 많은 곳"처럼 말한 질문: 지점을 고른 뒤 그 지점 대화에서 답한다
+            if answer and answer.candidates:
                 chats["rag"].pop()
                 state.candidates, state.held_question = answer.candidates, question
                 st.rerun()
