@@ -1,3 +1,4 @@
+import math
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -115,6 +116,18 @@ class SearchDocsTest(unittest.TestCase):
                     hit = search_docs(store, "108", plan(wiki=["온실효과"]))
                     miss = search_docs(store, "108", plan(wiki=["장마"]))
                 self.assertEqual(([d.id for d in hit], miss), (["108:wiki-1:0"], []), search_type)
+
+    def test_mmr_picks_among_chunks_within_max_distance(self):
+        a, b = 0.1, 0.1184   # 검색어와의 거리 0.010, 0.014. 셋째는 1.465로 상한 밖이지만 MMR은 앞의 둘과 달라 먼저 고른다
+        vectors = [[math.cos(a), math.sin(a), 0.0], [math.cos(b), math.sin(b), 0.0], [0.2675, -0.5, 0.8236]]
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            store = get_store("climate_docs", DeterministicFakeEmbedding(size=3), tmp)
+            store._collection.add(ids=["108:w:0", "108:w:1", "108:w:2"], embeddings=vectors, documents=["가", "나", "다"],
+                                  metadatas=[{"source_type": "wiki", "stn": "108", "doc_id": "w"}] * 3)
+            with patch.dict(CONFIG["rag"], {"search_type": "mmr", "top_k": 2, "max_distance": 1.3}), \
+                    patch("rag.retriever.embed_queries", lambda store, p: {("wiki", "q"): [1.0, 0.0, 0.0]}):
+                ids = [d.id for d in search_docs(store, "108", plan(wiki=["q"]))]
+        self.assertEqual(ids, ["108:w:0", "108:w:1"])
 
 
 if __name__ == "__main__":

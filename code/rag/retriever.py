@@ -1,4 +1,6 @@
 """근거 검색: 색인된 문서에서 찾기만 한다. 수집·색인은 rag/collect.py."""
+import numpy as np
+from langchain_chroma.vectorstores import maximal_marginal_relevance
 from langchain_core.documents import Document
 
 from config import CONFIG
@@ -23,8 +25,8 @@ def embed_queries(store, plan) -> dict[tuple[str, str], list[float]]:
 def search_docs(store, stn: str, plan) -> list[Document]:
     """검색어가 있는 출처마다 이 지점이 모은 문서와 공통 문서에서만 찾는다.
 
-    검색어별 결과를 순위대로 번갈아 합쳐 top_k개까지 담고, max_distance보다 먼 청크는 버린다.
-    search_type이 mmr이면 MMR로 고른다.
+    max_distance보다 먼 청크는 버리고, 검색어별 결과를 순위대로 번갈아 합쳐 top_k개까지 담는다.
+    search_type이 mmr이면 거리 상한 안에 든 후보(최대 fetch_k개) 가운데서 MMR로 고른다.
     """
     rag = CONFIG["rag"]
     mmr = rag["search_type"] == "mmr"
@@ -33,10 +35,14 @@ def search_docs(store, stn: str, plan) -> list[Document]:
         where = {"$and": [{"source_type": source}, {"stn": {"$in": [stn, "common"]}}]}
         scored = store.similarity_search_by_vector_with_relevance_scores(
             vector, k=rag["fetch_k"] if mmr else rag["top_k"], filter=where)
-        near = {doc.id for doc, distance in scored if distance <= rag["max_distance"]}
-        docs = store.max_marginal_relevance_search_by_vector(
-            vector, k=rag["top_k"], fetch_k=rag["fetch_k"], filter=where) if mmr else [doc for doc, _ in scored]
-        ranked.append([doc for doc in docs if doc.id in near])
+        docs = [doc for doc, distance in scored if distance <= rag["max_distance"]]
+        if mmr and docs:
+            got = store.get(ids=[doc.id for doc in docs], include=["embeddings"])
+            vectors = dict(zip(got["ids"], got["embeddings"]))
+            picked = maximal_marginal_relevance(np.array(vector, dtype=np.float32), [vectors[doc.id] for doc in docs],
+                                                k=rag["top_k"])
+            docs = [doc for i, doc in enumerate(docs) if i in picked]
+        ranked.append(docs)
     merged, seen = [], set()
     for rank in range(rag["top_k"]):
         for docs in ranked:
